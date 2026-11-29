@@ -2,5 +2,6 @@
   <!-- Web SDK ради health/readiness (и позже /metrics). Основная работа — consumer'ы и фоновые задачи. -->
   <ItemGroup>
     <ProjectReference Include="..\Quiz.Infrastructure\Quiz.Infrastructure.csproj" />
+    <PackageReference Include="prometheus-net.AspNetCore" />
   </ItemGroup>
 </Project>

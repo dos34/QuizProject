@@ -113,6 +113,18 @@ python3 scripts/smoke.py   # прогон основного сценария ч
 Каждый сервис слушает `0.0.0.0:80` внутри контейнера и отдаёт `/health/live` (процесс жив) и `/health/ready`
 (Mongo и RabbitMQ доступны).
 
+Worker также отдаёт Prometheus-метрики на `/metrics`:
+
+| Метрика | Тип / значение |
+|---|---|
+| `question_close_lag_seconds` | Histogram: время успешного закрытия вопроса минус дедлайн; отрицательное значение означает досрочное закрытие |
+| `active_games_total` | Gauge: количество игр с `IsActive` в MongoDB |
+| `tasks_pending_total` | Gauge: ready и unacknowledged сообщения в очередях Worker из RabbitMQ Management API |
+
+Значения gauges обновляются раз в 15 секунд.
+Realtime публикует gauge `connected_players_total` на `/metrics`; он считает
+активные SignalR-подключения с ролью игрока отдельно на каждой реплике.
+
 ## REST API
 
 | Метод | Путь | Кто | Описание |
