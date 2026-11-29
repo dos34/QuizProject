@@ -43,9 +43,9 @@ public sealed class GamesController(GameService games) : ControllerBase
     /// <summary>Следующий вопрос (или досрочно закрыть текущий, если он ещё открыт).</summary>
     [HttpPost("{id:guid}/next")]
     [Authorize(Policy = QuizClaims.HostPolicy)]
-    public async Task<IActionResult> Next(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Next(Guid id, NextQuestionRequest request, CancellationToken ct)
     {
-        await games.NextAsync(User.GetSubjectId(), id, ct);
+        await games.NextAsync(User.GetSubjectId(), id, request.QuestionIndex!.Value, request.Phase!.Value, ct);
         return Accepted();
     }
 

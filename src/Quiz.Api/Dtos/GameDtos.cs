@@ -15,6 +15,12 @@ public sealed record JoinGameResponse(Guid GameId, Guid PlayerId, string Nicknam
 
 public sealed record SubmitAnswerRequest(int QuestionIndex, int OptionIndex);
 
+/// <summary>
+/// «Далее» от ведущего: вопрос и фаза, которые ведущий видел в момент клика.
+/// Если игра уже ушла дальше (двойной клик, гонка с воркером), команда отклоняется.
+/// </summary>
+public sealed record NextQuestionRequest([Required] int? QuestionIndex, [Required] QuestionPhase? Phase);
+
 public sealed record SubmitAnswerResponse(bool Accepted, int ElapsedMs);
 
 public sealed record GameSummary(

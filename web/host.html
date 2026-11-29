@@ -199,7 +199,7 @@ async function openGame(gameId) {
     PlayerJoined: (m) => addPlayer(m.nickname, m.playersCount),
     QuestionStarted: (m) => renderQuestion(m.questionIndex, m.totalQuestions, m.text, m.options, m.deadline),
     AnswerProgress: (m) => { $('#progress').textContent = `Ответили: ${m.answeredCount} / ${m.playersCount}`; },
-    QuestionClosed: (m) => renderClosed(m.correctOptionIndex, m.optionCounts, m.isLastQuestion),
+    QuestionClosed: (m) => renderClosed(m.questionIndex, m.correctOptionIndex, m.optionCounts, m.isLastQuestion),
     LeaderboardUpdated: (m) => { $('#hlb').innerHTML = `<div class="card"><h3>Таблица лидеров</h3>${leaderboardTable(m.entries)}</div>`; },
     GameFinished: (m) => renderFinal(m.leaderboard),
   }, () => loadState(gameId));
@@ -222,7 +222,7 @@ async function loadState(gameId) {
     if (s.currentQuestion) {
       const q = s.currentQuestion;
       renderQuestion(q.index, s.totalQuestions, q.text, q.options, q.deadline);
-      if (s.phase === 'Closed') renderClosed(q.correctOptionIndex, null, q.index === s.totalQuestions - 1);
+      if (s.phase === 'Closed') renderClosed(q.index, q.correctOptionIndex, null, q.index === s.totalQuestions - 1);
     } else {
       show('game');
       $('#hqText').textContent = 'Запускаем…';
@@ -243,7 +243,11 @@ $('#startBtn').onclick = async () => {
   catch (e) { $('#lobbyErr').textContent = e.message; }
 };
 
+// Что сейчас на экране ведущего. Уходит в /next, чтобы двойной клик не закрыл/не пропустил вопрос.
+let shown = null;
+
 function renderQuestion(index, total, text, options, deadline) {
+  shown = { questionIndex: index, phase: 'Open' };
   show('game');
   $('#gameErr').textContent = '';
   $('#hqNum').textContent = `Вопрос ${index + 1} из ${total}`;
@@ -255,7 +259,8 @@ function renderQuestion(index, total, text, options, deadline) {
   runTimer($('#htimer'), deadline);
 }
 
-function renderClosed(correct, counts, isLast) {
+function renderClosed(index, correct, counts, isLast) {
+  shown = { questionIndex: index, phase: 'Closed' };
   stopTimer();
   $('#htimer').textContent = '';
   [...$('#hopts').children].forEach((el, i) => {
@@ -267,8 +272,12 @@ function renderClosed(correct, counts, isLast) {
 
 $('#nextBtn').onclick = async () => {
   $('#gameErr').textContent = '';
-  try { await Api.post(`/api/games/${game.gameId}/next`, null, auth.token); }
-  catch (e) { $('#gameErr').textContent = e.message; }
+  if (!shown) return;
+  try { await Api.post(`/api/games/${game.gameId}/next`, shown, auth.token); }
+  catch (e) {
+    // 409 = игра уже ушла дальше (двойной клик). Экран догонит по событию SignalR, ошибку не показываем.
+    if (e.status !== 409) $('#gameErr').textContent = e.message;
+  }
 };
 
 function renderFinal(entries) {

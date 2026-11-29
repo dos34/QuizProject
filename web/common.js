@@ -9,7 +9,9 @@ const Api = {
     if (!res.ok) {
       const msg = data?.detail || data?.title || `HTTP ${res.status}`;
       const errors = data?.errors ? Object.values(data.errors).flat().join(' ') : '';
-      throw new Error(errors ? `${msg} ${errors}` : msg);
+      const err = new Error(errors ? `${msg} ${errors}` : msg);
+      err.status = res.status;
+      throw err;
     }
     return data;
   },

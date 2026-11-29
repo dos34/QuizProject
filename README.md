@@ -125,7 +125,7 @@ python3 scripts/smoke.py   # прогон основного сценария ч
 | GET | `/api/games` | ведущий | История игр |
 | GET | `/api/games/{id}` | ведущий / игрок | Состояние игры (для переподключения) |
 | POST | `/api/games/{id}/start` | ведущий | Lobby → Running |
-| POST | `/api/games/{id}/next` | ведущий | Следующий вопрос (если текущий открыт — закрыть досрочно) |
+| POST | `/api/games/{id}/next` | ведущий | `{questionIndex, phase}` — что видел ведущий. `Open` → закрыть вопрос досрочно, `Closed` → следующий вопрос. Если игра уже ушла дальше (двойной клик) — 409 |
 | POST | `/api/games/join` | — | Вход игрока `{pin, nickname}` → токен игрока |
 | POST | `/api/games/{id}/answers` | игрок | `{questionIndex, optionIndex}` |
 | GET | `/api/games/{id}/leaderboard` | ведущий / игрок | Таблица лидеров |

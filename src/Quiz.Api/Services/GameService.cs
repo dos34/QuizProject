@@ -158,7 +158,9 @@ public sealed class GameService(
         logger.LogInformation("Game {GameId} started", gameId);
     }
 
-    public async Task NextAsync(Guid hostId, Guid gameId, CancellationToken ct)
+    /// <param name="seenQuestionIndex">Вопрос, который видел ведущий в момент клика.</param>
+    /// <param name="seenPhase">Фаза этого вопроса на экране ведущего.</param>
+    public async Task NextAsync(Guid hostId, Guid gameId, int seenQuestionIndex, QuestionPhase seenPhase, CancellationToken ct)
     {
         var game = await LoadOwnedAsync(hostId, gameId, ct);
         if (game.Status != GameStatus.Running)
@@ -166,17 +168,30 @@ public sealed class GameService(
             throw new ConflictException($"Game is {game.Status}.");
         }
 
-        switch (game.Phase)
+        if (game.Phase == QuestionPhase.None)
         {
-            case QuestionPhase.Closed:
-                await bus.Publish(new AdvanceGame(gameId, game.CurrentQuestionIndex), ct);
-                break;
-            case QuestionPhase.Open:
-                // «Далее» во время открытого вопроса = закрыть досрочно. Worker закроет идемпотентно.
-                await bus.Publish(new CloseQuestion(gameId, game.CurrentQuestionIndex), ct);
-                break;
-            default:
-                throw new ConflictException("The first question has not been shown yet.");
+            throw new ConflictException("The first question has not been shown yet.");
+        }
+
+        // Команда относится к тому, что видел ведущий, а не к текущему состоянию игры.
+        // Иначе второй клик «Далее», пришедший после открытия следующего вопроса, закрыл бы его сразу,
+        // а второй клик «Закрыть», пришедший после закрытия, перескочил бы на следующий вопрос.
+        if (game.CurrentQuestionIndex != seenQuestionIndex || game.Phase != seenPhase)
+        {
+            throw new ConflictException(
+                $"Game state has changed: now question {game.CurrentQuestionIndex} is {game.Phase}.");
+        }
+
+        // Сами команды несут индекс вопроса, поэтому Worker отбросит их, если игра уйдёт дальше
+        // между этой проверкой и обработкой сообщения.
+        if (seenPhase == QuestionPhase.Closed)
+        {
+            await bus.Publish(new AdvanceGame(gameId, seenQuestionIndex), ct);
+        }
+        else
+        {
+            // «Далее» во время открытого вопроса = закрыть досрочно. Worker закроет идемпотентно.
+            await bus.Publish(new CloseQuestion(gameId, seenQuestionIndex), ct);
         }
     }
 

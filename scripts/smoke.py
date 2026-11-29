@@ -98,13 +98,19 @@ _, lb = call("GET", f"/api/games/{gid}/leaderboard", token=token, expect=200)
 assert lb[0]["nickname"] == "Alice" and lb[0]["score"] > 900 and lb[1]["score"] == 0, lb
 step(f"очки посчитаны: {[(e['nickname'], e['score']) for e in lb]}")
 
-call("POST", f"/api/games/{gid}/next", token=token, expect=202)
-call("POST", f"/api/games/{gid}/next", token=token)  # двойной клик «Далее» — не должен перескочить вопрос
+seen_q0_closed = {"questionIndex": 0, "phase": "Closed"}
+call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token, expect=202)
+# Двойной клик «Далее»: 202, если воркер ещё не открыл вопрос 2 (воркер отбросит дубль), иначе 409.
+status, _ = call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token)
+assert status in (202, 409), status
 wait_state(gid, token, lambda s: s["phase"] == "Open" and s["currentQuestionIndex"] == 1)
+# Гарантированно поздний дубль: вопрос 2 уже открыт — не должен ни закрыть его, ни перескочить.
+status, _ = call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token)
+assert status == 409, status
 time.sleep(1.5)
 s = wait_state(gid, token, lambda s: True)
-assert s["currentQuestionIndex"] == 1, s
-step("«Далее» → вопрос 2 (двойной клик не перескочил вопрос)")
+assert s["currentQuestionIndex"] == 1 and s["phase"] == "Open", s
+step("«Далее» → вопрос 2 (двойной клик не закрыл и не перескочил вопрос)")
 
 call("POST", f"/api/games/{gid}/answers", {"questionIndex": 1, "optionIndex": 0}, token=bob["token"], expect=202)
 t0 = time.time()
@@ -115,7 +121,7 @@ status, _ = call("POST", f"/api/games/{gid}/answers", {"questionIndex": 1, "opti
 assert status == 409, status
 step("ответ после закрытия → 409")
 
-call("POST", f"/api/games/{gid}/next", token=token, expect=202)
+call("POST", f"/api/games/{gid}/next", {"questionIndex": 1, "phase": "Closed"}, token=token, expect=202)
 wait_state(gid, token, lambda s: s["status"] == "Finished")
 _, lb = call("GET", f"/api/games/{gid}/leaderboard", token=token, expect=200)
 step(f"игра завершена, итоги: {[(e['rank'], e['nickname'], e['score']) for e in lb]}")
