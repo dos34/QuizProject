@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using MongoDB.Driver;
 using Quiz.Infrastructure.Auth;
 using Quiz.Infrastructure.Mongo;
+using Quiz.Realtime.Observability;
 
 namespace Quiz.Realtime.Hubs;
 
@@ -11,8 +12,31 @@ namespace Quiz.Realtime.Hubs;
 /// После переподключения клиент снова вызывает JoinGame и забирает текущее состояние через GET /api/games/{id}.
 /// </summary>
 [Authorize]
-public sealed class GameHub(MongoContext db, ILogger<GameHub> logger) : Hub<IGameClient>
+public sealed class GameHub(
+    MongoContext db,
+    ILogger<GameHub> logger,
+    RealtimeMetrics metrics) : Hub<IGameClient>
 {
+    public override async Task OnConnectedAsync()
+    {
+        await base.OnConnectedAsync();
+
+        if (Context.User?.IsPlayer() == true)
+        {
+            metrics.PlayerConnected();
+        }
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (Context.User?.IsPlayer() == true)
+        {
+            metrics.PlayerDisconnected();
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
     public async Task JoinGame(Guid gameId)
     {
         var user = Context.User ?? throw new HubException("Unauthorized");
