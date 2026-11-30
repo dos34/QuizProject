@@ -91,7 +91,13 @@ python3 scripts/smoke.py   # прогон основного сценария ч
 | http://localhost:8080 | Фронт: `host.html` — ведущий, `play.html` — игрок |
 | http://localhost:8080/docs | Документация API (Scalar / OpenAPI) |
 | http://localhost:15672 | RabbitMQ management (логин и пароль из `.env`) |
+| http://localhost:16686 | Jaeger — трассировки |
+| http://localhost:9090 | Prometheus — метрики |
 | `mongodb://localhost:27018` | MongoDB (27018, чтобы не конфликтовать с локальным mongo) |
+
+Если порт 8080 занят, задайте `GATEWAY_PORT=8081` в `.env`. После пересборки отдельного сервиса
+(`docker compose up -d --build api`) перезапустите gateway (`docker compose restart gateway`): nginx запоминает
+IP контейнеров при старте.
 
 Разработка из IDE: `make infra` поднимает только Mongo и RabbitMQ, а сервисы запускаются с профилем `http`
 (API :5100, Worker :5200, Realtime :5300). Настройки для разработки лежат в `appsettings.Development.json`.
@@ -107,11 +113,57 @@ python3 scripts/smoke.py   # прогон основного сценария ч
 | `Jwt__Key` | Ключ подписи JWT (от 32 байт). **Только из секретов, не в репозитории.** |
 | `Worker__LeaseTtl`, `Worker__CloseGrace`, `Worker__MaintenanceInterval`, `Worker__StuckAfter`, `Worker__AbandonAfter` | Тайминги воркера |
 | `Logging__Json` | `true` — логи в JSON (по умолчанию вне Development) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Куда слать трассы по OTLP, например `http://jaeger:4317`. Не задан — трассы не экспортируются, но traceId всё равно есть в логах |
 
 Секреты (`JWT_KEY`, `RABBITMQ_*`) лежат в `.env`, а он в `.gitignore`. Шаблон — `.env.example`.
 
-Каждый сервис слушает `0.0.0.0:80` внутри контейнера и отдаёт `/health/live` (процесс жив) и `/health/ready`
-(Mongo и RabbitMQ доступны).
+Каждый сервис слушает `0.0.0.0:80` внутри контейнера и отдаёт `/health/live` (процесс жив), `/health/ready`
+(Mongo и RabbitMQ доступны) и `/metrics` (Prometheus). Через gateway наружу `/metrics` не публикуется.
+
+## Телеметрия
+
+Подключается в одном месте для всех сервисов: `Quiz.Infrastructure/Observability/ServiceDefaults.cs`.
+
+**Логи.** Serilog, JSON в stdout. В каждой строке `Service`, `@tr` (traceId) и `@sp` (spanId), у HTTP-запросов
+ещё `CorrelationId` (заголовок `X-Correlation-Id`). TraceId передаётся через RabbitMQ, поэтому лог воркера
+«Question 1 closed» содержит тот же `@tr`, что и запрос `POST /answers`, который закрыл вопрос.
+
+**Трассировки.** OpenTelemetry → OTLP → Jaeger. Источники: ASP.NET Core, HttpClient, MassTransit
+(публикация и обработка сообщений), MongoDB (каждая команда, без текста запроса). Health и `/metrics` не трассируются.
+Пример трассы ответа, после которого ответили все игроки (26 спанов):
+
+```
+quiz-api       POST api/games/{id}/answers → find games → insert answers → AnswerSubmitted send
+quiz-worker    worker-answer-submitted process → find games, find answers, update answers, update players,
+               update games → QuestionClosed send, LeaderboardUpdated send
+quiz-realtime  realtime-game-events-broadcaster process (AnswerSubmitted, QuestionClosed, LeaderboardUpdated)
+```
+
+**Метрики.** OpenTelemetry → Prometheus-экспортер (`/metrics`), Prometheus собирает их каждые 5 с
+(`deploy/prometheus/prometheus.yml`).
+
+| Метрика | Откуда | Что показывает |
+|---|---|---|
+| `http_server_request_duration_seconds` | все сервисы | Длительность HTTP-запросов, метки `http_route`, `http_response_status_code` |
+| `answers_submitted_total{correct}` | API | Принятые ответы, правильные и неправильные |
+| `messaging_masstransit_consume_duration_milliseconds` | Worker, Realtime | Длительность обработки сообщений по типам |
+| `messaging_masstransit_consume_ea_total` | Worker, Realtime | Обработанные сообщения. Ошибки consumer'ов появляются отдельной метрикой при первой ошибке |
+| `rabbitmq_detailed_queue_messages_ready{queue}` | RabbitMQ | Длина каждой очереди, включая `_error` (DLQ) |
+| `dotnet_gc_*`, `dotnet_thread_pool_*`, `dotnet_exceptions_total` | все сервисы | GC, пул потоков, исключения |
+
+Свои метрики сервис добавляет через `IMeterFactory` с именем Meter'а из `QuizTelemetry` (`Quiz.Api`,
+`Quiz.Worker`, `Quiz.Realtime`). Обвязка подписана на `Quiz.*`, так что новые метрики подхватываются без правок
+общего кода. Имена инструментов пишутся в snake_case без суффиксов: `CreateCounter<long>("answers_submitted")`
+превращается в `answers_submitted_total`, `CreateHistogram<double>("question_close_lag", unit: "s")` —
+в `question_close_lag_seconds`.
+
+Полезные запросы в Prometheus:
+
+```promql
+sum by (correct) (rate(answers_submitted_total[1m]))                       # ответы в секунду
+histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))
+sum by (queue) (rabbitmq_detailed_queue_messages_ready{queue=~"worker-.*"}) # очереди команд воркера
+```
 
 ## REST API
 
@@ -129,6 +181,7 @@ python3 scripts/smoke.py   # прогон основного сценария ч
 | POST | `/api/games/join` | — | Вход игрока `{pin, nickname}` → токен игрока |
 | POST | `/api/games/{id}/answers` | игрок | `{questionIndex, optionIndex}` |
 | GET | `/api/games/{id}/leaderboard` | ведущий / игрок | Таблица лидеров |
+| GET | `/api/games/{id}/stats` | ведущий | Статистика по показанным вопросам: распределение ответов, доля правильных от всех игроков, среднее время ответа |
 
 Ошибки отдаются в формате ProblemDetails (RFC 9457) через глобальный `GlobalExceptionHandler`.
 У каждого ответа есть заголовок `X-Correlation-Id`.
@@ -200,7 +253,11 @@ docs/                    требования курса и заметки по 
 
 - [x] **Спринт 1** — тема, роли.
 - [x] **Спринт 2** — основной сценарий работает end-to-end, есть WebAPI, 3 сервиса в Docker, CI (build, lint, test, docker build).
-- [ ] **Спринт 3** — OpenTelemetry → Jaeger, Prometheus `/metrics` (`active_games_total`, `answers_submitted_total`,
-  `question_close_lag_seconds`, `tasks_pending_total`), ELK, k8s-манифесты и деплой в minikube, интеграционные тесты
-  (Testcontainers: REST, Mongo, consumer'ы), статистика по вопросам, rate limiting на ответы.
-- [ ] **Спринт 4** — отчёт автору викторины, картинки к вопросам (MinIO), transactional outbox, полировка.
+- [ ] **Спринт 3**
+  - [x] OpenTelemetry → Jaeger: сквозная трасса API → RabbitMQ → Worker → Mongo → Realtime, traceId в логах всех сервисов.
+  - [x] Prometheus `/metrics`: HTTP, MassTransit, очереди RabbitMQ, `answers_submitted_total`.
+  - [x] Статистика по вопросам (`GET /api/games/{id}/stats`).
+  - [ ] Метрики Worker и Realtime: `question_close_lag_seconds`, `active_games_total`, `tasks_pending_total`, `connected_players_total`.
+  - [ ] k8s-манифесты и деплой в minikube.
+- [ ] **Спринт 4** — ELK, интеграционные тесты (Testcontainers: REST, Mongo, consumer'ы), CD в CI, rate limiting на
+  ответы, отчёт автору викторины, картинки к вопросам (MinIO), transactional outbox, полировка.

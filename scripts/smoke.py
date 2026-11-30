@@ -126,6 +126,18 @@ wait_state(gid, token, lambda s: s["status"] == "Finished")
 _, lb = call("GET", f"/api/games/{gid}/leaderboard", token=token, expect=200)
 step(f"игра завершена, итоги: {[(e['rank'], e['nickname'], e['score']) for e in lb]}")
 
+_, stats = call("GET", f"/api/games/{gid}/stats", token=token, expect=200)
+q1, q2 = stats["questions"]
+# Вопрос 1: Alice ответила правильно (вариант 1), Bob неправильно (вариант 0).
+assert q1["optionCounts"] == [1, 1] and q1["correctCount"] == 1 and q1["correctRate"] == 0.5, q1
+# Вопрос 2: ответил только Bob, правильно; Alice не ответила и считается ошибившейся.
+assert q2["answeredCount"] == 1 and q2["correctCount"] == 1 and q2["correctRate"] == 0.5, q2
+assert not q1["isOpen"] and not q2["isOpen"]
+step(f"статистика по вопросам: правильных {q1['correctRate']:.0%} и {q2['correctRate']:.0%}")
+
+status, _ = call("GET", f"/api/games/{gid}/stats", token=alice["token"])
+assert status == 403, status
+
 status, _ = call("GET", f"/api/games/{gid}", token=alice["token"])
 assert status == 200
 status, _ = call("GET", f"/api/quizzes", token=alice["token"])

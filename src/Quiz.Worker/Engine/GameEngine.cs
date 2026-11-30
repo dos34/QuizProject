@@ -7,6 +7,7 @@ using Quiz.Domain.Entities;
 using Quiz.Domain.Rules;
 using Quiz.Infrastructure.Messaging;
 using Quiz.Infrastructure.Mongo;
+using Quiz.Worker;
 
 namespace Quiz.Worker.Engine;
 
@@ -26,6 +27,7 @@ public sealed class GameEngine(
     IPublishEndpoint publisher,
     IMessageScheduler scheduler,
     GameEventLog journal,
+    WorkerMetrics metrics,
     TimeProvider time,
     IOptions<WorkerOptions> options,
     ILogger<GameEngine> logger)
@@ -93,6 +95,11 @@ public sealed class GameEngine(
         if (transition.ModifiedCount == 0)
         {
             return;
+        }
+
+        if (game.QuestionDeadline is { } deadline)
+        {
+            metrics.RecordQuestionClose(deadline, now);
         }
 
         var counts = new int[question.Options.Count];

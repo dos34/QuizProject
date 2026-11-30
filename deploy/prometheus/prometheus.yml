@@ -1,0 +1,25 @@
+# Prometheus для локального docker-compose. В Kubernetes свой конфиг (deploy/k8s).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Сервисы отдают /metrics на порту 80 (OpenTelemetry Prometheus exporter).
+  - job_name: quiz
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:80"]
+        labels: { service: quiz-api }
+      - targets: ["worker:80"]
+        labels: { service: quiz-worker }
+      - targets: ["realtime:80"]
+        labels: { service: quiz-realtime }
+
+  # RabbitMQ (плагин rabbitmq_prometheus): длина каждой очереди, в т.ч. команд и _error (DLQ).
+  # rabbitmq_detailed_queue_messages_ready{queue="worker-close-question"} и т.д.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]
