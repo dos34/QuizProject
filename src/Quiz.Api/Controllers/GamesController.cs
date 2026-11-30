@@ -60,6 +60,12 @@ public sealed class GamesController(GameService games) : ControllerBase
     public async Task<ActionResult<SubmitAnswerResponse>> Answer(Guid id, SubmitAnswerRequest request, CancellationToken ct) =>
         Accepted(await games.SubmitAnswerAsync(id, User, request, ct));
 
+    /// <summary>Статистика по показанным вопросам: распределение ответов, доля правильных, среднее время.</summary>
+    [HttpGet("{id:guid}/stats")]
+    [Authorize(Policy = QuizClaims.HostPolicy)]
+    public async Task<GameStatsResponse> Stats(Guid id, CancellationToken ct) =>
+        await games.GetStatsAsync(User.GetSubjectId(), id, ct);
+
     [HttpGet("{id:guid}/leaderboard")]
     public async Task<IReadOnlyList<LeaderboardEntry>> Leaderboard(Guid id, CancellationToken ct) =>
         await games.GetLeaderboardAsync(id, User, ct);

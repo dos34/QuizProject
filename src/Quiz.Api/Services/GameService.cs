@@ -23,6 +23,7 @@ public sealed class GameService(
     JwtTokenService tokens,
     IPublishEndpoint bus,
     GameEventLog journal,
+    ApiMetrics metrics,
     TimeProvider time,
     ILogger<GameService> logger)
 {
@@ -280,6 +281,9 @@ public sealed class GameService(
             throw new ConflictException("You have already answered this question.");
         }
 
+        // Правильность считаем по снимку вопроса только для метрики. Очки начисляет Worker при закрытии.
+        metrics.AnswerSubmitted(request.OptionIndex == game.Questions[request.QuestionIndex].CorrectOptionIndex);
+
         var questionIndex = request.QuestionIndex;
         var answered = (int)await db.Answers.CountDocumentsAsync(
             a => a.GameId == gameId && a.QuestionIndex == questionIndex, cancellationToken: ct);
@@ -294,6 +298,23 @@ public sealed class GameService(
         await LoadVisibleAsync(gameId, user, ct);
         var players = await db.Players.Find(p => p.GameId == gameId).ToListAsync(ct);
         return Leaderboard.Build(players);
+    }
+
+    public async Task<GameStatsResponse> GetStatsAsync(Guid hostId, Guid gameId, CancellationToken ct)
+    {
+        var game = await LoadOwnedAsync(hostId, gameId, ct);
+        var players = (int)await db.Players.CountDocumentsAsync(p => p.GameId == gameId, cancellationToken: ct);
+
+        // По индексу ux_game_question_player (префикс gameId). Ответов в игре не больше игроков × вопросов.
+        var answers = await db.Answers.Find(a => a.GameId == gameId).ToListAsync(ct);
+
+        return new GameStatsResponse(
+            game.Id,
+            game.QuizTitle,
+            game.Status,
+            players,
+            game.Questions.Count,
+            QuestionStatistics.Build(game, answers, players));
     }
 
     private async Task<GameSession> LoadOwnedAsync(Guid hostId, Guid gameId, CancellationToken ct)

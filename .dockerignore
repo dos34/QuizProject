@@ -6,5 +6,4 @@
 .git/
 .env
 docs/
-web/
 docs/*.docx

@@ -1,0 +1,8 @@
+# В репозитории всегда LF: этого требует .editorconfig (dotnet format в CI),
+# а shell-скрипты с CRLF не запускаются в Linux-контейнерах.
+* text=auto eol=lf
+
+*.docx binary
+*.png binary
+*.jpg binary
+*.ico binary

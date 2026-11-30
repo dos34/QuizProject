@@ -4,12 +4,14 @@ using Quiz.Infrastructure.Mongo;
 using Quiz.Infrastructure.Observability;
 using Quiz.Realtime.Consumers;
 using Quiz.Realtime.Hubs;
+using Quiz.Realtime.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddQuizServiceDefaults("quiz-realtime");
 
 builder.Services.AddQuizMongo(builder.Configuration);
+builder.Services.AddSingleton<RealtimeMetrics>();
 builder.Services.AddQuizJwtAuth(builder.Configuration);
 builder.Services.AddQuizMessaging(builder.Configuration, "realtime", x =>
 {
@@ -27,6 +29,9 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         .AllowCredentials()));
 
 var app = builder.Build();
+
+// Создаём Meter при старте, чтобы connected_players_total отдавал 0 до первого клиента.
+_ = app.Services.GetRequiredService<RealtimeMetrics>();
 
 app.UseQuizServiceDefaults();
 app.UseCors();

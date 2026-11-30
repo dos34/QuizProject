@@ -58,3 +58,12 @@ public sealed record GameStateResponse(
     DateTime ServerTime);
 
 public sealed record PlayerView(Guid Id, string Nickname, int Score);
+
+/// <summary>Статистика игры по вопросам — для ведущего, в том числе после окончания игры.</summary>
+public sealed record GameStatsResponse(
+    Guid GameId,
+    string QuizTitle,
+    GameStatus Status,
+    int PlayersCount,
+    int TotalQuestions,
+    IReadOnlyList<Quiz.Domain.Rules.QuestionStat> Questions);
