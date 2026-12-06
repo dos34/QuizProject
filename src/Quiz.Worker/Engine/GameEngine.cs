@@ -50,8 +50,14 @@ public sealed class GameEngine(
 
     public async Task CloseQuestionAsync(Guid gameId, int questionIndex, CancellationToken ct)
     {
-        await using var _ = await lease.AcquireAsync(gameId, ct);
+        await using var handle = await lease.AcquireAsync(gameId, ct);
         var game = await LoadAsync(gameId, ct);
+
+        if (game.PendingQuestionResult is { } pending && pending.QuestionIndex == questionIndex)
+        {
+            await PublishQuestionResultAsync(gameId, handle.Owner, pending, ct);
+            return;
+        }
 
         // Идемпотентность: повторный/опоздавший CloseQuestion для уже закрытого вопроса ничего не делает.
         if (game.Status != GameStatus.Running || game.CurrentQuestionIndex != questionIndex || game.Phase != QuestionPhase.Open)
@@ -82,12 +88,24 @@ public sealed class GameEngine(
         // 2. Счёт игроков пересчитывается как сумма очков по всем их ответам — тоже идемпотентно.
         await RecalculateScoresAsync(gameId, ct);
 
-        // 3. Переход Open → Closed. Если упадём до этой строки — ретрай повторит шаги 1–2 без вреда.
+        var counts = new int[question.Options.Count];
+        foreach (var a in answers.Where(a => a.OptionIndex >= 0 && a.OptionIndex < counts.Length))
+        {
+            counts[a.OptionIndex]++;
+        }
+
+        var result = new PendingQuestionResult(Guid.NewGuid(), questionIndex, question.CorrectOptionIndex,
+            counts, game.IsLastQuestion, (await BuildLeaderboardAsync(gameId, ct)).ToArray());
+
+        // Сохраняем закрытие и события одним обновлением документа MongoDB.
         var now = time.GetUtcNow().UtcDateTime;
         var transition = await db.Games.UpdateOneAsync(
-            g => g.Id == gameId && g.CurrentQuestionIndex == questionIndex && g.Phase == QuestionPhase.Open,
+            g => g.Id == gameId && g.CurrentQuestionIndex == questionIndex && g.Phase == QuestionPhase.Open
+                 && g.Status == GameStatus.Running && g.LeaseOwner == handle.Owner
+                 && g.LeaseUntil > now && g.PendingQuestionResult == null,
             Builders<GameSession>.Update
                 .Set(g => g.Phase, QuestionPhase.Closed)
+                .Set(g => g.PendingQuestionResult, result)
                 .Set(g => g.LastUpdated, now)
                 .Set(g => g.Attempts, 0),
             cancellationToken: ct);
@@ -102,27 +120,49 @@ public sealed class GameEngine(
             metrics.RecordQuestionClose(deadline, now);
         }
 
-        var counts = new int[question.Options.Count];
-        foreach (var a in answers.Where(a => a.OptionIndex >= 0 && a.OptionIndex < counts.Length))
-        {
-            counts[a.OptionIndex]++;
-        }
-
-        var closed = new QuestionClosed(gameId, questionIndex, question.CorrectOptionIndex, counts, game.IsLastQuestion);
-        var leaderboard = new LeaderboardUpdated(gameId, questionIndex, await BuildLeaderboardAsync(gameId, ct));
-
-        await publisher.Publish(closed, ct);
-        await publisher.Publish(leaderboard, ct);
-        await journal.WriteAsync(gameId, Source, closed, ct);
+        await journal.WriteAsync(gameId, Source, ToQuestionClosed(gameId, result), ct);
 
         logger.LogInformation(
             "Question {QuestionIndex} of game {GameId} closed: {Answers} answers, {Correct} correct",
             questionIndex, gameId, answers.Count, counts[question.CorrectOptionIndex]);
+
+        await PublishQuestionResultAsync(gameId, handle.Owner, result, ct);
     }
+
+    public async Task RetryQuestionResultAsync(Guid gameId, CancellationToken ct)
+    {
+        await using var handle = await lease.AcquireAsync(gameId, ct);
+        var game = await LoadAsync(gameId, ct);
+        if (game.PendingQuestionResult is { } result)
+        {
+            await PublishQuestionResultAsync(gameId, handle.Owner, result, ct);
+        }
+    }
+
+    private async Task PublishQuestionResultAsync(
+        Guid gameId, string leaseOwner, PendingQuestionResult result, CancellationToken ct)
+    {
+        using var publishTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        publishTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+        await publisher.Publish(ToQuestionClosed(gameId, result), publishTimeout.Token);
+        await publisher.Publish(new LeaderboardUpdated(gameId, result.QuestionIndex, result.Leaderboard),
+            publishTimeout.Token);
+
+        var update = await db.Games.UpdateOneAsync(
+            g => g.Id == gameId && g.LeaseOwner == leaseOwner && g.PendingQuestionResult!.Id == result.Id,
+            Builders<GameSession>.Update.Unset(g => g.PendingQuestionResult), cancellationToken: ct);
+        if (update.ModifiedCount == 0)
+        {
+            throw new LeaseBusyException(gameId);
+        }
+    }
+
+    private static QuestionClosed ToQuestionClosed(Guid gameId, PendingQuestionResult result) =>
+        new(gameId, result.QuestionIndex, result.CorrectOptionIndex, result.OptionCounts, result.IsLastQuestion);
 
     public async Task AdvanceAsync(Guid gameId, int expectedQuestionIndex, CancellationToken ct)
     {
-        await using var _ = await lease.AcquireAsync(gameId, ct);
+        await using var handle = await lease.AcquireAsync(gameId, ct);
         var game = await LoadAsync(gameId, ct);
 
         if (game.Status != GameStatus.Running
@@ -131,6 +171,11 @@ public sealed class GameEngine(
         {
             logger.LogInformation("AdvanceGame for {GameId} from {Index} ignored (duplicate or stale)", gameId, expectedQuestionIndex);
             return;
+        }
+
+        if (game.PendingQuestionResult is { } result)
+        {
+            await PublishQuestionResultAsync(gameId, handle.Owner, result, ct);
         }
 
         if (game.IsLastQuestion)

@@ -57,8 +57,12 @@ async function start() {
   $('#meName').textContent = session.nickname;
   await connectHub(session.gameId, session.token, {
     QuestionStarted: (m) => renderQuestion(m.questionIndex, m.totalQuestions, m.text, m.options, m.deadline, false),
-    QuestionClosed: (m) => renderClosed(m.correctOptionIndex),
-    LeaderboardUpdated: (m) => renderLeaderboard(m.entries),
+    QuestionClosed: (m) => {
+      if (current.index === m.questionIndex) renderClosed(m.correctOptionIndex);
+    },
+    LeaderboardUpdated: (m) => {
+      if (current.index === m.questionIndex) renderLeaderboard(m.entries);
+    },
     GameFinished: (m) => renderFinished(m.leaderboard),
   }, loadState);
   await loadState();

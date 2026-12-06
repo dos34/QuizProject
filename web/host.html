@@ -199,8 +199,16 @@ async function openGame(gameId) {
     PlayerJoined: (m) => addPlayer(m.nickname, m.playersCount),
     QuestionStarted: (m) => renderQuestion(m.questionIndex, m.totalQuestions, m.text, m.options, m.deadline),
     AnswerProgress: (m) => { $('#progress').textContent = `Ответили: ${m.answeredCount} / ${m.playersCount}`; },
-    QuestionClosed: (m) => renderClosed(m.questionIndex, m.correctOptionIndex, m.optionCounts, m.isLastQuestion),
-    LeaderboardUpdated: (m) => { $('#hlb').innerHTML = `<div class="card"><h3>Таблица лидеров</h3>${leaderboardTable(m.entries)}</div>`; },
+    QuestionClosed: (m) => {
+      if (shown?.questionIndex === m.questionIndex) {
+        renderClosed(m.questionIndex, m.correctOptionIndex, m.optionCounts, m.isLastQuestion);
+      }
+    },
+    LeaderboardUpdated: (m) => {
+      if (shown?.questionIndex === m.questionIndex) {
+        $('#hlb').innerHTML = `<div class="card"><h3>Таблица лидеров</h3>${leaderboardTable(m.entries)}</div>`;
+      }
+    },
     GameFinished: (m) => renderFinal(m.leaderboard),
   }, () => loadState(gameId));
   await loadState(gameId);
@@ -265,7 +273,10 @@ function renderClosed(index, correct, counts, isLast) {
   $('#htimer').textContent = '';
   [...$('#hopts').children].forEach((el, i) => {
     el.classList.add(i === correct ? 'correct' : 'dim');
-    if (counts) el.textContent += ` — ${counts[i]}`;
+    if (counts) {
+      el.dataset.optionText ??= el.textContent;
+      el.textContent = `${el.dataset.optionText} — ${counts[i]}`;
+    }
   });
   $('#nextBtn').textContent = isLast ? 'Итоги' : 'Следующий вопрос';
 }
@@ -281,6 +292,7 @@ $('#nextBtn').onclick = async () => {
 };
 
 function renderFinal(entries) {
+  shown = null;
   stopTimer();
   sessionStorage.removeItem('quiz.hostGame');
   show('final');

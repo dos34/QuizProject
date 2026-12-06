@@ -76,6 +76,18 @@ public sealed class MaintenanceService(
             await SafeAsync(() => engine.StartGameAsync(game.Id, ct), game.Id);
         }
 
+        var pendingResults = await db.Games.Find(
+                Builders<GameSession>.Filter.Ne(g => g.PendingQuestionResult, null) & leaseFree)
+            .SortBy(g => g.LastUpdated)
+            .Project(g => g.Id)
+            .Limit(50)
+            .ToListAsync(ct);
+
+        foreach (var gameId in pendingResults)
+        {
+            await SafeAsync(() => engine.RetryQuestionResultAsync(gameId, ct), gameId);
+        }
+
         // 3. Брошенные игры: никто ничего не делал дольше AbandonAfter.
         var threshold = now - o.AbandonAfter;
         var abandoned = await db.Games
