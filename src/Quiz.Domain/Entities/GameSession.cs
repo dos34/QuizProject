@@ -1,4 +1,14 @@
+using Quiz.Contracts;
+
 namespace Quiz.Domain.Entities;
+
+public sealed record PendingQuestionResult(
+    Guid Id,
+    int QuestionIndex,
+    int CorrectOptionIndex,
+    int[] OptionCounts,
+    bool IsLastQuestion,
+    LeaderboardEntry[] Leaderboard);
 
 public enum GameStatus
 {
@@ -39,6 +49,7 @@ public sealed class GameSession
     public QuestionPhase Phase { get; set; } = QuestionPhase.None;
     public DateTime? QuestionStartedAt { get; set; }
     public DateTime? QuestionDeadline { get; set; }
+    public PendingQuestionResult? PendingQuestionResult { get; set; }
 
     // State management для Worker
     public string? LeaseOwner { get; set; }
