@@ -35,6 +35,7 @@ jobs:
           path: coverage/**/coverage.cobertura.xml
 
   docker:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     needs: build-test
     strategy:
@@ -43,7 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      # push в registry и деплой в minikube — CD-часть, добавим в спринте 3
       - name: Build image
         uses: docker/build-push-action@v6
         with:
@@ -52,3 +52,57 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: build-test
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      YC_REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
+      YC_CI_SERVICE_ACCOUNT_ID: ${{ vars.YC_CI_SERVICE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Yandex Container Registry
+        shell: bash
+        run: |
+          : "${YC_REGISTRY_ID:?Set YC_REGISTRY_ID in repository Actions variables}"
+          : "${YC_CI_SERVICE_ACCOUNT_ID:?Set YC_CI_SERVICE_ACCOUNT_ID in repository Actions variables}"
+
+          oidc_token="$(curl -fsS --get \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --data-urlencode "audience=https://github.com/$GITHUB_REPOSITORY_OWNER" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value')"
+
+          iam_token="$(curl -fsS \
+            --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
+            --data-urlencode 'requested_token_type=urn:ietf:params:oauth:token-type:access_token' \
+            --data-urlencode "audience=$YC_CI_SERVICE_ACCOUNT_ID" \
+            --data-urlencode "subject_token=$oidc_token" \
+            --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:id_token' \
+            https://auth.yandex.cloud/oauth/token | jq -er '.access_token')"
+
+          echo "::add-mask::$iam_token"
+          printf '%s\n' "$iam_token" | docker login cr.yandex --username iam --password-stdin
+
+      - name: Build and publish images
+        shell: bash
+        run: |
+          publish_image() {
+            local image="cr.yandex/$YC_REGISTRY_ID/quiz-$1:$GITHUB_SHA"
+            docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+              --file "$2" \
+              --output "type=image,name=$image,push=true,oci-mediatypes=false" .
+          }
+
+          publish_image api src/Quiz.Api/Dockerfile
+          publish_image worker src/Quiz.Worker/Dockerfile
+          publish_image realtime src/Quiz.Realtime/Dockerfile
+          publish_image gateway deploy/k8s/gateway.Dockerfile
+          publish_image rabbitmq deploy/rabbitmq/Dockerfile
