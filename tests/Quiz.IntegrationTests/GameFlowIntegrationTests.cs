@@ -6,9 +6,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Quiz.Api.Dtos;
 using Quiz.Contracts;
 using Quiz.Domain.Entities;
@@ -227,11 +227,14 @@ public sealed class IntegrationTestFixture : IAsyncLifetime, IDisposable
         IReadOnlyDictionary<string, string?> settings) : WebApplicationFactory<TEntryPoint>
         where TEntryPoint : class
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        protected override IHost CreateHost(IHostBuilder builder)
         {
+            // Pass settings to the entry point before it registers services.
             builder.UseEnvironment("Testing");
-            builder.ConfigureAppConfiguration((_, configuration) =>
+            builder.ConfigureHostConfiguration(configuration =>
                 configuration.AddInMemoryCollection(settings));
+
+            return base.CreateHost(builder);
         }
     }
 
