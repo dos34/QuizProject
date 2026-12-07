@@ -1,4 +1,4 @@
-.PHONY: help env up down logs build test restart clean k8s-up k8s-down
+.PHONY: help env up down logs build test test-unit test-integration restart clean k8s-up k8s-down
 
 help:            ## Показать команды
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -21,8 +21,14 @@ logs:            ## Логи сервисов
 build:           ## Собрать решение
 	dotnet build
 
-test:            ## Прогнать тесты
-	dotnet test
+test: test-unit test-integration ## Прогнать unit- и интеграционные тесты
+
+test-unit:       ## Прогнать unit-тесты
+	dotnet test tests/Quiz.UnitTests/Quiz.UnitTests.csproj
+
+test-integration: ## Прогнать интеграционные тесты (требуется Docker)
+	docker build -f deploy/rabbitmq/Dockerfile -t quiz/rabbitmq:integration .
+	dotnet test tests/Quiz.IntegrationTests/Quiz.IntegrationTests.csproj
 
 infra: env       ## Поднять только Mongo + RabbitMQ (для запуска сервисов из IDE)
 	docker compose up -d mongo rabbitmq

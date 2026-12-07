@@ -44,7 +44,7 @@ public sealed class WorkerMetrics : BackgroundService
         _managementClient = httpClientFactory.CreateClient("rabbitmq-management");
         _logger = logger;
         _queuesUri = new Uri(
-            $"http://{_rabbitMq.Host}:15672/api/queues/{Uri.EscapeDataString(_rabbitMq.VirtualHost)}");
+            $"http://{_rabbitMq.Host}:{_rabbitMq.ManagementPort}/api/queues/{Uri.EscapeDataString(_rabbitMq.VirtualHost)}");
 
         _questionCloseLag = _meter.CreateHistogram<double>(
             "question_close_lag",

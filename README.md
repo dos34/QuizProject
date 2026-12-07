@@ -83,7 +83,14 @@ flowchart LR
 
 ```bash
 make up          # = cp .env.example .env (если нет) + docker compose up -d --build
+make test        # unit- и интеграционные тесты; для интеграционных нужен Docker
 python3 scripts/smoke.py   # прогон основного сценария через REST
+```
+
+Интеграционные тесты запускают MongoDB и RabbitMQ в контейнерах, а API и Worker — в тестовом хосте:
+
+```bash
+make test-integration
 ```
 
 | Адрес | Что |
@@ -109,7 +116,7 @@ IP контейнеров при старте.
 | Переменная | Описание |
 |---|---|
 | `Mongo__ConnectionString`, `Mongo__Database` | MongoDB |
-| `RabbitMq__Host`, `RabbitMq__Username`, `RabbitMq__Password` | RabbitMQ |
+| `RabbitMq__Host`, `RabbitMq__Port`, `RabbitMq__VirtualHost`, `RabbitMq__Username`, `RabbitMq__Password`, `RabbitMq__ManagementPort` | RabbitMQ |
 | `Jwt__Key` | Ключ подписи JWT (от 32 байт). **Только из секретов, не в репозитории.** |
 | `Worker__LeaseTtl`, `Worker__CloseGrace`, `Worker__MaintenanceInterval`, `Worker__StuckAfter`, `Worker__AbandonAfter` | Тайминги воркера |
 | `Logging__Json` | `true` — логи в JSON (по умолчанию вне Development) |
