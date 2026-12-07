@@ -293,8 +293,8 @@ spec:
       app.kubernetes.io/name: api
   strategy:
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   template:
     metadata:
@@ -321,7 +321,7 @@ spec:
         envFrom:
         - configMapRef:
             name: quiz-config
-        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-api:6d5e225fd56fc8850ed4da10d213684a3d234ccb
+        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-api:bb576ba12537239e77bbfe85736ebb2f04ccc3a7
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -367,8 +367,8 @@ spec:
       app.kubernetes.io/name: gateway
   strategy:
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   template:
     metadata:
@@ -376,7 +376,7 @@ spec:
         app.kubernetes.io/name: gateway
     spec:
       containers:
-      - image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-gateway:6d5e225fd56fc8850ed4da10d213684a3d234ccb
+      - image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-gateway:bb576ba12537239e77bbfe85736ebb2f04ccc3a7
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -557,8 +557,8 @@ spec:
       app.kubernetes.io/name: realtime
   strategy:
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   template:
     metadata:
@@ -585,7 +585,7 @@ spec:
         envFrom:
         - configMapRef:
             name: quiz-config
-        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-realtime:6d5e225fd56fc8850ed4da10d213684a3d234ccb
+        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-realtime:bb576ba12537239e77bbfe85736ebb2f04ccc3a7
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -631,8 +631,8 @@ spec:
       app.kubernetes.io/name: worker
   strategy:
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   template:
     metadata:
@@ -654,7 +654,7 @@ spec:
         envFrom:
         - configMapRef:
             name: quiz-config
-        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-worker:6d5e225fd56fc8850ed4da10d213684a3d234ccb
+        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-worker:bb576ba12537239e77bbfe85736ebb2f04ccc3a7
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -787,7 +787,7 @@ spec:
             secretKeyRef:
               key: rabbitmq-password
               name: quiz-secrets
-        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-rabbitmq:6d5e225fd56fc8850ed4da10d213684a3d234ccb
+        image: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-rabbitmq:bb576ba12537239e77bbfe85736ebb2f04ccc3a7
         imagePullPolicy: IfNotPresent
         livenessProbe:
           exec:
