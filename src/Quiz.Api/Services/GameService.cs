@@ -35,7 +35,7 @@ public sealed class GameService(
         var quiz = await quizzes.LoadOwnedAsync(hostId, quizId, ct);
         if (quiz.Questions.Count == 0)
         {
-            throw new ConflictException("Quiz has no questions.");
+            throw new ConflictException("В викторине нет вопросов.");
         }
 
         // PIN уникален среди активных игр (partial unique index). При коллизии просто пробуем другой.
@@ -65,7 +65,7 @@ public sealed class GameService(
             }
         }
 
-        throw new ConflictException("Could not allocate a PIN, try again.");
+        throw new ConflictException("Не удалось создать PIN. Попробуйте ещё раз.");
     }
 
     public async Task<IReadOnlyList<GameSummary>> ListForHostAsync(Guid hostId, CancellationToken ct)
@@ -129,12 +129,12 @@ public sealed class GameService(
         var game = await LoadOwnedAsync(hostId, gameId, ct);
         if (game.Status != GameStatus.Lobby)
         {
-            throw new ConflictException($"Game is already {game.Status}.");
+            throw new ConflictException("Игру нельзя запустить в текущем состоянии.");
         }
 
         if (!await db.Players.Find(p => p.GameId == gameId).AnyAsync(ct))
         {
-            throw new ConflictException("Nobody has joined the game yet.");
+            throw new ConflictException("Пока никто не присоединился к игре.");
         }
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -150,7 +150,7 @@ public sealed class GameService(
 
         if (result.ModifiedCount == 0)
         {
-            throw new ConflictException("Game has already been started.");
+            throw new ConflictException("Игра уже запущена.");
         }
 
         var message = new GameStarted(gameId, now);
@@ -166,12 +166,12 @@ public sealed class GameService(
         var game = await LoadOwnedAsync(hostId, gameId, ct);
         if (game.Status != GameStatus.Running)
         {
-            throw new ConflictException($"Game is {game.Status}.");
+            throw new ConflictException("Нельзя перейти к следующему вопросу в текущем состоянии игры.");
         }
 
         if (game.Phase == QuestionPhase.None)
         {
-            throw new ConflictException("The first question has not been shown yet.");
+            throw new ConflictException("Первый вопрос ещё не показан.");
         }
 
         // Команда относится к тому, что видел ведущий, а не к текущему состоянию игры.
@@ -180,7 +180,7 @@ public sealed class GameService(
         if (game.CurrentQuestionIndex != seenQuestionIndex || game.Phase != seenPhase)
         {
             throw new ConflictException(
-                $"Game state has changed: now question {game.CurrentQuestionIndex} is {game.Phase}.");
+                "Состояние игры изменилось. Обновите страницу и попробуйте ещё раз.");
         }
 
         // Сами команды несут индекс вопроса, поэтому Worker отбросит их, если игра уйдёт дальше
@@ -202,16 +202,16 @@ public sealed class GameService(
         var nickname = request.Nickname.Trim();
         if (!PinGenerator.IsValid(pin))
         {
-            throw new ValidationException(["PIN must be 6 digits."]);
+            throw new ValidationException(["PIN должен состоять из 6 цифр."]);
         }
 
         if (nickname.Length == 0)
         {
-            throw new ValidationException(["Nickname must not be empty."]);
+            throw new ValidationException(["Введите никнейм."]);
         }
 
         var game = await db.Games.Find(g => g.Pin == pin && g.IsActive).FirstOrDefaultAsync(ct)
-                   ?? throw new NotFoundException("Game with this PIN is not found.");
+                   ?? throw new NotFoundException("Игра с таким PIN не найдена.");
 
         var player = new Player
         {
@@ -227,7 +227,7 @@ public sealed class GameService(
         }
         catch (MongoWriteException e) when (e.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
-            throw new ConflictException("This nickname is already taken in the game.");
+            throw new ConflictException("В этой игре уже есть игрок с таким никнеймом.");
         }
 
         var count = (int)await db.Players.CountDocumentsAsync(p => p.GameId == game.Id, cancellationToken: ct);
@@ -247,18 +247,18 @@ public sealed class GameService(
         var playerId = user.GetSubjectId();
         if (user.GetGameId() != gameId)
         {
-            throw new ForbiddenException("Player token belongs to another game.");
+            throw new ForbiddenException("Токен игрока выдан для другой игры.");
         }
 
         var game = await db.Games.Find(g => g.Id == gameId).FirstOrDefaultAsync(ct)
-                   ?? throw new NotFoundException("Game not found.");
+                   ?? throw new NotFoundException("Игра не найдена.");
 
         var rejection = AnswerRules.Check(game, request.QuestionIndex, request.OptionIndex, now);
         if (rejection != AnswerRejection.None)
         {
             throw rejection == AnswerRejection.InvalidOption
-                ? new ValidationException(["Option index is out of range."])
-                : new ConflictException($"Answer rejected: {rejection}.");
+                ? new ValidationException(["Выбранный вариант ответа не существует."])
+                : new ConflictException("Ответ не принят: время вышло или вопрос уже закрыт.");
         }
 
         var elapsedMs = (int)Math.Max(0, (now - game.QuestionStartedAt!.Value).TotalMilliseconds);
@@ -278,7 +278,7 @@ public sealed class GameService(
         }
         catch (MongoWriteException e) when (e.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
-            throw new ConflictException("You have already answered this question.");
+            throw new ConflictException("Вы уже ответили на этот вопрос.");
         }
 
         // Правильность считаем по снимку вопроса только для метрики. Очки начисляет Worker при закрытии.
@@ -320,18 +320,18 @@ public sealed class GameService(
     private async Task<GameSession> LoadOwnedAsync(Guid hostId, Guid gameId, CancellationToken ct)
     {
         var game = await db.Games.Find(g => g.Id == gameId && g.HostId == hostId).FirstOrDefaultAsync(ct);
-        return game ?? throw new NotFoundException("Game not found.");
+        return game ?? throw new NotFoundException("Игра не найдена.");
     }
 
     /// <summary>Игру видят её ведущий и игроки этой игры.</summary>
     private async Task<GameSession> LoadVisibleAsync(Guid gameId, ClaimsPrincipal user, CancellationToken ct)
     {
         var game = await db.Games.Find(g => g.Id == gameId).FirstOrDefaultAsync(ct)
-                   ?? throw new NotFoundException("Game not found.");
+                   ?? throw new NotFoundException("Игра не найдена.");
 
         var allowed = (user.IsHost() && game.HostId == user.GetSubjectId())
                       || (user.IsPlayer() && user.GetGameId() == gameId);
 
-        return allowed ? game : throw new NotFoundException("Game not found.");
+        return allowed ? game : throw new NotFoundException("Игра не найдена.");
     }
 }

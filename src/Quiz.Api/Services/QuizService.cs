@@ -59,7 +59,7 @@ public sealed class QuizService(MongoContext db, TimeProvider time)
             new FindOneAndUpdateOptions<QuizEntity> { ReturnDocument = ReturnDocument.After },
             ct);
 
-        return QuizResponse.From(updated ?? throw new NotFoundException("Quiz not found."));
+        return QuizResponse.From(updated ?? throw new NotFoundException("Викторина не найдена."));
     }
 
     public async Task DeleteAsync(Guid ownerId, Guid id, CancellationToken ct)
@@ -67,7 +67,7 @@ public sealed class QuizService(MongoContext db, TimeProvider time)
         var result = await db.Quizzes.DeleteOneAsync(q => q.Id == id && q.OwnerId == ownerId, ct);
         if (result.DeletedCount == 0)
         {
-            throw new NotFoundException("Quiz not found.");
+            throw new NotFoundException("Викторина не найдена.");
         }
     }
 
@@ -75,7 +75,7 @@ public sealed class QuizService(MongoContext db, TimeProvider time)
     {
         // Чужую викторину отдаём как 404, а не 403 — не раскрываем существование.
         var quiz = await db.Quizzes.Find(q => q.Id == id && q.OwnerId == ownerId).FirstOrDefaultAsync(ct);
-        return quiz ?? throw new NotFoundException("Quiz not found.");
+        return quiz ?? throw new NotFoundException("Викторина не найдена.");
     }
 
     private static List<Question> ToEntities(QuizRequest request) =>

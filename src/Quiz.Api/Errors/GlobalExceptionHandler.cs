@@ -13,13 +13,13 @@ public sealed class GlobalExceptionHandler(
     {
         var (status, title, detail) = exception switch
         {
-            ValidationException e => (e.StatusCode, "Validation failed", string.Join(" ", e.Errors)),
-            AppException e => (e.StatusCode, ReasonPhrase(e.StatusCode), e.Message),
+            ValidationException e => (e.StatusCode, "Ошибка проверки данных", string.Join(" ", e.Errors)),
+            AppException e => (e.StatusCode, TitleFor(e.StatusCode), e.Message),
             MongoWriteException { WriteError.Category: ServerErrorCategory.DuplicateKey } =>
-                (StatusCodes.Status409Conflict, "Conflict", "Resource already exists."),
-            UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized", "Invalid token."),
-            BadHttpRequestException e => (e.StatusCode, "Bad request", e.Message),
-            _ => (StatusCodes.Status500InternalServerError, "Internal server error", "Something went wrong."),
+                (StatusCodes.Status409Conflict, "Конфликт данных", "Такая запись уже существует."),
+            UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Ошибка авторизации", "Токен недействителен или срок его действия истёк."),
+            BadHttpRequestException e => (e.StatusCode, "Некорректный запрос", "Не удалось обработать запрос. Проверьте формат данных."),
+            _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера", "Что-то пошло не так. Попробуйте позже."),
         };
 
         if (status >= 500)
@@ -46,6 +46,13 @@ public sealed class GlobalExceptionHandler(
         });
     }
 
-    private static string ReasonPhrase(int status) =>
-        Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status);
+    private static string TitleFor(int status) => status switch
+    {
+        StatusCodes.Status400BadRequest => "Некорректный запрос",
+        StatusCodes.Status401Unauthorized => "Ошибка авторизации",
+        StatusCodes.Status403Forbidden => "Доступ запрещён",
+        StatusCodes.Status404NotFound => "Не найдено",
+        StatusCodes.Status409Conflict => "Конфликт данных",
+        _ => "Ошибка запроса",
+    };
 }

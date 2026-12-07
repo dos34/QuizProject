@@ -109,7 +109,7 @@ async function openQuizzes() {
       openQuizzes();
     }));
   } catch (e) {
-    if (/401|Unauthorized/.test(e.message)) { localStorage.removeItem('quiz.host'); show('auth'); return; }
+    if (e.status === 401) { localStorage.removeItem('quiz.host'); show('auth'); return; }
     $('#listErr').textContent = e.message;
   }
 }

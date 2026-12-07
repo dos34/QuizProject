@@ -3,11 +3,27 @@ const Api = {
   async request(method, url, body, token) {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let res;
+    try {
+      res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      throw new Error('Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.');
+    }
     const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        if (res.ok) {
+          const err = new Error('Сервер вернул ответ в неподдерживаемом формате.');
+          err.status = res.status;
+          throw err;
+        }
+      }
+    }
     if (!res.ok) {
-      const msg = data?.detail || data?.title || `HTTP ${res.status}`;
+      const msg = data?.detail || data?.title || `Не удалось выполнить запрос (код ${res.status}).`;
       const errors = data?.errors ? Object.values(data.errors).flat().join(' ') : '';
       const err = new Error(errors ? `${msg} ${errors}` : msg);
       err.status = res.status;

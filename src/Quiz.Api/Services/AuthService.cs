@@ -21,7 +21,7 @@ public sealed class AuthService(MongoContext db, JwtTokenService tokens, IPasswo
         }
         catch (MongoWriteException e) when (e.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
-            throw new ConflictException("Login is already taken.");
+            throw new ConflictException("Этот логин уже занят.");
         }
 
         return Token(user);
@@ -35,7 +35,7 @@ public sealed class AuthService(MongoContext db, JwtTokenService tokens, IPasswo
         // Одинаковая ошибка для «нет пользователя» и «неверный пароль» — не раскрываем, какие логины существуют.
         if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
         {
-            throw new UnauthorizedException("Invalid login or password.");
+            throw new UnauthorizedException("Неверный логин или пароль.");
         }
 
         return Token(user);

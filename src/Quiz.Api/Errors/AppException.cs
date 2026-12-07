@@ -15,7 +15,7 @@ public sealed class ConflictException(string message) : AppException(StatusCodes
 public sealed class UnauthorizedException(string message) : AppException(StatusCodes.Status401Unauthorized, message);
 
 public sealed class ValidationException(IReadOnlyList<string> errors)
-    : AppException(StatusCodes.Status400BadRequest, "Validation failed")
+    : AppException(StatusCodes.Status400BadRequest, "Проверьте корректность введённых данных.")
 {
     public IReadOnlyList<string> Errors { get; } = errors;
 }

@@ -4,11 +4,13 @@ using Quiz.Domain.Entities;
 namespace Quiz.Api.Dtos;
 
 public sealed record QuestionDto(
-    [Required, StringLength(500)] string Text,
-    [Required] List<string> Options,
+    [Required(ErrorMessage = "Введите текст вопроса."),
+     StringLength(500, ErrorMessage = "Текст вопроса не должен превышать {1} символов.")]
+    string Text,
+    [Required(ErrorMessage = "Добавьте варианты ответа.")] List<string> Options,
     int CorrectOptionIndex,
     int TimeLimitSeconds = 20,
-    [StringLength(1000)] string? ImageUrl = null)
+    [StringLength(1000, ErrorMessage = "Ссылка на изображение не должна превышать {1} символов.")] string? ImageUrl = null)
 {
     public Question ToEntity() => new()
     {
@@ -24,9 +26,11 @@ public sealed record QuestionDto(
 }
 
 public sealed record QuizRequest(
-    [Required, StringLength(200)] string Title,
-    [StringLength(2000)] string? Description,
-    [Required] List<QuestionDto> Questions);
+    [Required(ErrorMessage = "Введите название викторины."),
+     StringLength(200, ErrorMessage = "Название викторины не должно превышать {1} символов.")]
+    string Title,
+    [StringLength(2000, ErrorMessage = "Описание не должно превышать {1} символов.")] string? Description,
+    [Required(ErrorMessage = "Добавьте список вопросов.")] List<QuestionDto> Questions);
 
 public sealed record QuizResponse(
     Guid Id,

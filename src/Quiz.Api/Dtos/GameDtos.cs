@@ -3,13 +3,17 @@ using Quiz.Domain.Entities;
 
 namespace Quiz.Api.Dtos;
 
-public sealed record CreateGameRequest([Required] Guid QuizId);
+public sealed record CreateGameRequest([Required(ErrorMessage = "Выберите викторину.")] Guid QuizId);
 
 public sealed record CreateGameResponse(Guid GameId, string Pin);
 
 public sealed record JoinGameRequest(
-    [Required, StringLength(6, MinimumLength = 6)] string Pin,
-    [Required, StringLength(24, MinimumLength = 1)] string Nickname);
+    [Required(ErrorMessage = "Введите PIN."),
+     StringLength(6, MinimumLength = 6, ErrorMessage = "PIN должен состоять из 6 цифр.")]
+    string Pin,
+    [Required(ErrorMessage = "Введите никнейм."),
+     StringLength(24, MinimumLength = 1, ErrorMessage = "Никнейм должен содержать от {2} до {1} символов.")]
+    string Nickname);
 
 public sealed record JoinGameResponse(Guid GameId, Guid PlayerId, string Nickname, string Token);
 
@@ -19,7 +23,9 @@ public sealed record SubmitAnswerRequest(int QuestionIndex, int OptionIndex);
 /// «Далее» от ведущего: вопрос и фаза, которые ведущий видел в момент клика.
 /// Если игра уже ушла дальше (двойной клик, гонка с воркером), команда отклоняется.
 /// </summary>
-public sealed record NextQuestionRequest([Required] int? QuestionIndex, [Required] QuestionPhase? Phase);
+public sealed record NextQuestionRequest(
+    [Required(ErrorMessage = "Не указан номер вопроса.")] int? QuestionIndex,
+    [Required(ErrorMessage = "Не указана фаза вопроса.")] QuestionPhase? Phase);
 
 public sealed record SubmitAnswerResponse(bool Accepted, int ElapsedMs);
 
