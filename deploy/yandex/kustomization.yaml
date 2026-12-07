@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../k8s
+
+patches:
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: quiz-secrets
+        namespace: quiz
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: quiz
+
+images:
+  - name: quiz/api
+    newName: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-api
+    newTag: '5e2635a'
+  - name: quiz/worker
+    newName: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-worker
+    newTag: '5e2635a'
+  - name: quiz/realtime
+    newName: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-realtime
+    newTag: '5e2635a'
+  - name: quiz/gateway
+    newName: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-gateway
+    newTag: '5e2635a'
+  - name: quiz/rabbitmq
+    newName: cr.yandex/crpuugm8vmcecvmrbpcp/quiz-rabbitmq
+    newTag: '5e2635a'

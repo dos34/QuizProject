@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quiz-deployer
+  namespace: quiz
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quiz-deployer
+  namespace: quiz
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, services, persistentvolumeclaims]
+    verbs: [get, list, watch, create, patch, update]
+  - apiGroups: ["apps"]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, create, patch, update]
+  - apiGroups: ["apps"]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quiz-deployer
+  namespace: quiz
+subjects:
+  - kind: ServiceAccount
+    name: quiz-deployer
+    namespace: quiz
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quiz-deployer
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: quiz-release
+  namespace: quiz
+spec:
+  interval: 1m
+  url: https://github.com/dos34/QuizProject.git
+  ref:
+    branch: deploy/yandex
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: quiz-release
+  namespace: quiz
+spec:
+  interval: 5m
+  path: ./
+  prune: false
+  wait: true
+  timeout: 5m
+  serviceAccountName: quiz-deployer
+  sourceRef:
+    kind: GitRepository
+    name: quiz-release
