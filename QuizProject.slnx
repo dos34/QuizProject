@@ -8,6 +8,7 @@
     <Project Path="src/Quiz.Worker/Quiz.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Quiz.IntegrationTests/Quiz.IntegrationTests.csproj" />
     <Project Path="tests/Quiz.UnitTests/Quiz.UnitTests.csproj" />
   </Folder>
 </Solution>

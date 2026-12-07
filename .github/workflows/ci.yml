@@ -26,13 +26,19 @@ jobs:
         run: dotnet format QuizProject.slnx --verify-no-changes --no-restore
 
       - name: Unit tests
-        run: dotnet test QuizProject.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./coverage
+        run: dotnet test tests/Quiz.UnitTests/Quiz.UnitTests.csproj --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./coverage
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: coverage
           path: coverage/**/coverage.cobertura.xml
+
+      - name: Build RabbitMQ integration-test image
+        run: docker build -f deploy/rabbitmq/Dockerfile -t quiz/rabbitmq:integration .
+
+      - name: Integration tests
+        run: dotnet test tests/Quiz.IntegrationTests/Quiz.IntegrationTests.csproj --no-restore -c Release
 
   docker:
     if: github.event_name == 'pull_request'
