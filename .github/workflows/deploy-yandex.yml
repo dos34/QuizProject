@@ -1,0 +1,100 @@
+name: Deploy QuizProject to Yandex Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Full commit SHA from a successful publish job on main
+        required: true
+        type: string
+
+concurrency:
+  group: quiz-yandex-deployment
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_SHA: ${{ inputs.release_sha }}
+      YC_REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify that CI published the selected release
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Enter the full 40-character commit SHA."
+            exit 1
+          fi
+          if [[ ! "$YC_REGISTRY_ID" =~ ^[a-z0-9]+$ ]]; then
+            echo "::error::Check the repository variable YC_REGISTRY_ID."
+            exit 1
+          fi
+
+          run_id="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f status=success -f head_sha="$RELEASE_SHA" \
+            --jq '.workflow_runs[0].id // empty')"
+          if [[ -z "$run_id" ]]; then
+            echo "::error::No successful CI run on main was found for $RELEASE_SHA."
+            exit 1
+          fi
+
+          publish_result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" \
+            --jq '.jobs[] | select(.name == "publish") | .conclusion')"
+          if [[ "$publish_result" != success ]]; then
+            echo "::error::CI run $run_id did not publish the release images."
+            exit 1
+          fi
+
+      - name: Render manifests and update the deployment branch
+        shell: bash
+        run: |
+          checkout_dir="$(mktemp -d)"
+          trap 'rm -rf "$checkout_dir"' EXIT
+          release_branch=deploy/yandex
+          release_ref="refs/heads/$release_branch"
+
+          git fetch --no-tags origin "$RELEASE_SHA"
+          git archive "$RELEASE_SHA" deploy/k8s | tar -xf - -C "$checkout_dir"
+          mkdir -p "$checkout_dir/deploy/yandex"
+          sed -E \
+            -e "s|cr.yandex/[a-z0-9]+/quiz-|cr.yandex/$YC_REGISTRY_ID/quiz-|g" \
+            -e "s|newTag: .*|newTag: '$RELEASE_SHA'|" \
+            deploy/yandex/kustomization.yaml > "$checkout_dir/deploy/yandex/kustomization.yaml"
+
+          kubectl kustomize "$checkout_dir/deploy/yandex" > "$checkout_dir/quiz.yaml"
+          if grep -Eq '^kind: (Secret|Namespace)$' "$checkout_dir/quiz.yaml"; then
+            echo "::error::The generated release must not manage the namespace or secrets."
+            exit 1
+          fi
+          for service in api worker realtime gateway rabbitmq; do
+            grep -Fq "cr.yandex/$YC_REGISTRY_ID/quiz-$service:$RELEASE_SHA" "$checkout_dir/quiz.yaml"
+          done
+
+          # Commit only the rendered manifests. Preserve previous releases in Git history.
+          release_yaml="$(git hash-object -w "$checkout_dir/quiz.yaml")"
+          release_tree="$(printf '100644 blob %s\tquiz.yaml\n' "$release_yaml" | git mktree)"
+          remote_tip="$(git ls-remote origin "$release_ref")"
+          parents=()
+          if [[ -n "$remote_tip" ]]; then
+            git fetch --no-tags origin "$release_ref"
+            previous="$(git rev-parse FETCH_HEAD)"
+            if [[ "$(git rev-parse "$previous^{tree}")" == "$release_tree" ]]; then
+              echo "Release $RELEASE_SHA is already on $release_branch."
+              exit 0
+            fi
+            parents=(-p "$previous")
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          release_commit="$(git commit-tree "$release_tree" "${parents[@]}" -m "Deploy QuizProject $RELEASE_SHA")"
+          git push origin "$release_commit:$release_ref"
+          echo "Queued $RELEASE_SHA for Flux on $release_branch." >> "$GITHUB_STEP_SUMMARY"
