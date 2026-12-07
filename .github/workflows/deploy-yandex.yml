@@ -19,12 +19,15 @@ jobs:
     permissions:
       actions: read
       contents: write
+      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_SHA: ${{ inputs.release_sha }}
       YC_REGISTRY_ID: ${{ vars.YC_REGISTRY_ID }}
+      YC_CI_SERVICE_ACCOUNT_ID: ${{ vars.YC_CI_SERVICE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
 
       - name: Verify that CI published the selected release
         shell: bash
@@ -53,7 +56,11 @@ jobs:
             exit 1
           fi
 
-      - name: Render manifests and update the deployment branch
+      - name: Log in to Yandex Container Registry
+        shell: bash
+        run: bash scripts/yandex-registry-login.sh
+
+      - name: Publish release manifests and record them in Git
         shell: bash
         run: |
           checkout_dir="$(mktemp -d)"
@@ -78,6 +85,14 @@ jobs:
             grep -Fq "cr.yandex/$YC_REGISTRY_ID/quiz-$service:$RELEASE_SHA" "$checkout_dir/quiz.yaml"
           done
 
+          mkdir "$checkout_dir/release"
+          cp "$checkout_dir/quiz.yaml" "$checkout_dir/release/quiz.yaml"
+          printf 'FROM scratch\nCOPY quiz.yaml /quiz.yaml\n' > "$checkout_dir/release/Dockerfile"
+          release_image="cr.yandex/$YC_REGISTRY_ID/quiz-deploy"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --output "type=image,name=$release_image:yandex,push=true,oci-mediatypes=false" \
+            "$checkout_dir/release"
+
           # Commit only the rendered manifests. Preserve previous releases in Git history.
           release_yaml="$(git hash-object -w "$checkout_dir/quiz.yaml")"
           release_tree="$(printf '100644 blob %s\tquiz.yaml\n' "$release_yaml" | git mktree)"
@@ -97,4 +112,4 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           release_commit="$(git commit-tree "$release_tree" "${parents[@]}" -m "Deploy QuizProject $RELEASE_SHA")"
           git push origin "$release_commit:$release_ref"
-          echo "Queued $RELEASE_SHA for Flux on $release_branch." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $RELEASE_SHA for Flux at $release_image:yandex." >> "$GITHUB_STEP_SUMMARY"
