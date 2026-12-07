@@ -38,15 +38,15 @@ roleRef:
   name: quiz-deployer
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
+kind: OCIRepository
 metadata:
   name: quiz-release
   namespace: quiz
 spec:
   interval: 1m
-  url: https://github.com/dos34/QuizProject.git
+  url: oci://cr.yandex/crpuugm8vmcecvmrbpcp/quiz-deploy
   ref:
-    branch: deploy/yandex
+    tag: yandex
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -61,5 +61,5 @@ spec:
   timeout: 5m
   serviceAccountName: quiz-deployer
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: quiz-release
