@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Elastic.Ingest.Elasticsearch;
+using Elastic.Ingest.Elasticsearch.DataStreams;
+using Elastic.Serilog.Sinks;
+using Elastic.Transport;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -38,6 +42,33 @@ public static class ServiceDefaults
             {
                 lc.WriteTo.Console(outputTemplate:
                     "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}");
+            }
+
+            var elasticUrl = builder.Configuration["Logging:Elastic:Url"];
+            if (!string.IsNullOrWhiteSpace(elasticUrl))
+            {
+                var username = builder.Configuration["Logging:Elastic:Username"];
+                var password = builder.Configuration["Logging:Elastic:Password"];
+                if (string.IsNullOrWhiteSpace(username) != string.IsNullOrWhiteSpace(password))
+                {
+                    throw new InvalidOperationException(
+                        "Logging:Elastic:Username and Logging:Elastic:Password must be configured together.");
+                }
+
+                lc.WriteTo.Elasticsearch(
+                    [new Uri(elasticUrl, UriKind.Absolute)],
+                    options =>
+                    {
+                        options.DataStream = new DataStreamName("logs", "quiz", serviceName);
+                        options.BootstrapMethod = BootstrapMethod.Silent;
+                    },
+                    configureTransport: transport =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(username) && password is not null)
+                        {
+                            transport.Authentication(new BasicAuthentication(username, password));
+                        }
+                    });
             }
         });
 
