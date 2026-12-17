@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddQuizServiceDefaults("quiz-api");
 
 builder.Services.AddQuizMongo(builder.Configuration);
-builder.Services.AddQuizMessaging(builder.Configuration, "api"); // API только публикует, consumer'ов нет
+builder.Services.AddQuizMessaging(builder.Configuration, "api");
 builder.Services.AddQuizJwtAuth(builder.Configuration);
 
 builder.Services
@@ -41,8 +41,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapQuizHealthChecks();
-app.MapOpenApi();                 // /openapi/v1.json
-app.MapScalarApiReference("/docs"); // интерактивная документация
+app.MapOpenApi();
+app.MapScalarApiReference("/docs");
 
 app.Run();
 

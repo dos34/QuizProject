@@ -11,16 +11,6 @@ using Quiz.Worker;
 
 namespace Quiz.Worker.Engine;
 
-/// <summary>
-/// Конечный автомат игры:
-/// Running/None → (вопрос N) Open → Closed → (AdvanceGame) Open N+1 → ... → Closed (последний) → Finished.
-///
-/// Каждый шаг:
-///  1) берёт lease на игру;
-///  2) проверяет, что игра в ожидаемом состоянии (иначе сообщение — дубль/ретрай, просто пропускаем);
-///  3) меняет состояние условным апдейтом (compare-and-set по индексу вопроса и фазе);
-///  4) только если переход реально произошёл — публикует события.
-/// </summary>
 public sealed class GameEngine(
     MongoContext db,
     GameLease lease,
@@ -59,7 +49,6 @@ public sealed class GameEngine(
             return;
         }
 
-        // Идемпотентность: повторный/опоздавший CloseQuestion для уже закрытого вопроса ничего не делает.
         if (game.Status != GameStatus.Running || game.CurrentQuestionIndex != questionIndex || game.Phase != QuestionPhase.Open)
         {
             logger.LogInformation(
@@ -71,7 +60,6 @@ public sealed class GameEngine(
         var question = game.Questions[questionIndex];
         var answers = await db.Answers.Find(a => a.GameId == gameId && a.QuestionIndex == questionIndex).ToListAsync(ct);
 
-        // 1. Очки за каждый ответ. Set, а не Inc — повторный подсчёт даёт тот же результат.
         if (answers.Count > 0)
         {
             var writes = answers.Select(a =>
@@ -85,7 +73,6 @@ public sealed class GameEngine(
             await db.Answers.BulkWriteAsync(writes, cancellationToken: ct);
         }
 
-        // 2. Счёт игроков пересчитывается как сумма очков по всем их ответам — тоже идемпотентно.
         await RecalculateScoresAsync(gameId, ct);
 
         var counts = new int[question.Options.Count];
@@ -97,7 +84,6 @@ public sealed class GameEngine(
         var result = new PendingQuestionResult(Guid.NewGuid(), questionIndex, question.CorrectOptionIndex,
             counts, game.IsLastQuestion, (await BuildLeaderboardAsync(gameId, ct)).ToArray());
 
-        // Сохраняем закрытие и события одним обновлением документа MongoDB.
         var now = time.GetUtcNow().UtcDateTime;
         var transition = await db.Games.UpdateOneAsync(
             g => g.Id == gameId && g.CurrentQuestionIndex == questionIndex && g.Phase == QuestionPhase.Open
@@ -188,7 +174,6 @@ public sealed class GameEngine(
         }
     }
 
-    /// <summary>Пометить брошенной (вызывается фоновой задачей).</summary>
     public async Task<bool> AbandonAsync(Guid gameId, DateTime notUpdatedSince, CancellationToken ct)
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -230,14 +215,12 @@ public sealed class GameEngine(
             return;
         }
 
-        // Правильный ответ клиентам не отправляем — только после закрытия вопроса.
         var started = new QuestionStarted(
             game.Id, index, game.Questions.Count, question.Text, question.Options,
             question.TimeLimitSeconds, now, deadline);
 
         await publisher.Publish(started, ct);
 
-        // Таймер вопроса — отложенное сообщение в RabbitMQ. Переживает рестарт воркера.
         await scheduler.SchedulePublish(deadline.Add(options.Value.CloseGrace), new CloseQuestion(game.Id, index), ct);
         await journal.WriteAsync(game.Id, Source, started, ct);
 

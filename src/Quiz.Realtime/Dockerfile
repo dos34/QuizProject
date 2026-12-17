@@ -1,8 +1,6 @@
-# Сборка из корня репозитория: docker build -f src/Quiz.Realtime/Dockerfile .
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Сначала только файлы проектов — слой restore кешируется, пока не меняются зависимости.
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Quiz.Contracts/Quiz.Contracts.csproj src/Quiz.Contracts/
 COPY src/Quiz.Domain/Quiz.Domain.csproj src/Quiz.Domain/

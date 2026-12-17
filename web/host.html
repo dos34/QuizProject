@@ -67,12 +67,11 @@
 </main>
 
 <script>
-let auth = JSON.parse(localStorage.getItem('quiz.host') || 'null'); // {token, login}
-let game = null; // {gameId, pin}
+let auth = JSON.parse(localStorage.getItem('quiz.host') || 'null');
+let game = null;
 let hub = null;
 let editingId = null;
 
-// ---------- auth ----------
 async function doAuth(kind) {
   $('#authErr').textContent = '';
   try {
@@ -85,7 +84,6 @@ $('#loginBtn').onclick = () => doAuth('login');
 $('#registerBtn').onclick = () => doAuth('register');
 $('#logoutBtn').onclick = () => { localStorage.removeItem('quiz.host'); auth = null; show('auth'); };
 
-// ---------- quizzes ----------
 async function openQuizzes() {
   show('quizzes');
   $('#who').textContent = auth.login;
@@ -126,7 +124,6 @@ $('#demoBtn').onclick = async () => {
   openQuizzes();
 };
 
-// ---------- editor ----------
 function questionBlock(q, n) {
   const opts = q.options.length ? q.options : ['', '', '', ''];
   return `<div class="card q-edit">
@@ -183,7 +180,6 @@ $('#saveBtn').onclick = async () => {
   } catch (e) { $('#editErr').textContent = e.message; }
 };
 
-// ---------- game ----------
 async function createGame(quizId) {
   try {
     game = await Api.post('/api/games', { quizId }, auth.token);
@@ -251,7 +247,6 @@ $('#startBtn').onclick = async () => {
   catch (e) { $('#lobbyErr').textContent = e.message; }
 };
 
-// Что сейчас на экране ведущего. Уходит в /next, чтобы двойной клик не закрыл/не пропустил вопрос.
 let shown = null;
 
 function renderQuestion(index, total, text, options, deadline) {
@@ -286,7 +281,6 @@ $('#nextBtn').onclick = async () => {
   if (!shown) return;
   try { await Api.post(`/api/games/${game.gameId}/next`, shown, auth.token); }
   catch (e) {
-    // 409 = игра уже ушла дальше (двойной клик). Экран догонит по событию SignalR, ошибку не показываем.
     if (e.status !== 409) $('#gameErr').textContent = e.message;
   }
 };
@@ -302,7 +296,6 @@ function renderFinal(entries) {
 }
 $('#backBtn').onclick = openQuizzes;
 
-// ---------- boot ----------
 (async () => {
   if (!auth) return show('auth');
   const running = sessionStorage.getItem('quiz.hostGame');

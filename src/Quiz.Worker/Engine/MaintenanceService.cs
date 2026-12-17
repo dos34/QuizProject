@@ -5,12 +5,6 @@ using Quiz.Infrastructure.Mongo;
 
 namespace Quiz.Worker.Engine;
 
-/// <summary>
-/// Периодические задачи воркера:
-///  - восстановление зависших игр (воркер упал, отложенное сообщение потерялось и т.п.);
-///  - пометка брошенных игр как Abandoned.
-/// Безопасно запускать на нескольких репликах: все операции движка идемпотентны и защищены lease.
-/// </summary>
 public sealed class MaintenanceService(
     IServiceScopeFactory scopes,
     MongoContext db,
@@ -46,7 +40,6 @@ public sealed class MaintenanceService(
             Builders<GameSession>.Filter.Eq(g => g.LeaseUntil, null),
             Builders<GameSession>.Filter.Lt(g => g.LeaseUntil, now));
 
-        // 1. Вопрос открыт, дедлайн давно прошёл, а CloseQuestion так и не обработан.
         var stuckQuestions = await db.Games.Find(Builders<GameSession>.Filter.And(
                 Builders<GameSession>.Filter.Eq(g => g.Status, GameStatus.Running),
                 Builders<GameSession>.Filter.Eq(g => g.Phase, QuestionPhase.Open),
@@ -61,7 +54,6 @@ public sealed class MaintenanceService(
             await SafeAsync(() => engine.CloseQuestionAsync(game.Id, game.CurrentQuestionIndex, ct), game.Id);
         }
 
-        // 2. Игра запущена, но первый вопрос так и не показан (потерялся GameStarted).
         var stuckStarts = await db.Games.Find(Builders<GameSession>.Filter.And(
                 Builders<GameSession>.Filter.Eq(g => g.Status, GameStatus.Running),
                 Builders<GameSession>.Filter.Eq(g => g.Phase, QuestionPhase.None),
@@ -88,7 +80,6 @@ public sealed class MaintenanceService(
             await SafeAsync(() => engine.RetryQuestionResultAsync(gameId, ct), gameId);
         }
 
-        // 3. Брошенные игры: никто ничего не делал дольше AbandonAfter.
         var threshold = now - o.AbandonAfter;
         var abandoned = await db.Games
             .Find(g => g.IsActive && g.LastUpdated < threshold)
@@ -113,7 +104,6 @@ public sealed class MaintenanceService(
         }
         catch (LeaseBusyException)
         {
-            // кто-то уже занимается этой игрой
         }
         catch (Exception ex)
         {

@@ -4,7 +4,6 @@ using Quiz.Domain.Entities;
 
 namespace Quiz.Infrastructure.Mongo;
 
-/// <summary>Пишет журнал событий игры. Сбой журнала не должен ломать игру — только warning в лог.</summary>
 public sealed class GameEventLog(MongoContext db, ILogger<GameEventLog> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

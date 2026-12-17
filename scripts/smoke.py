@@ -100,11 +100,9 @@ step(f"очки посчитаны: {[(e['nickname'], e['score']) for e in lb]}"
 
 seen_q0_closed = {"questionIndex": 0, "phase": "Closed"}
 call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token, expect=202)
-# Двойной клик «Далее»: 202, если воркер ещё не открыл вопрос 2 (воркер отбросит дубль), иначе 409.
 status, _ = call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token)
 assert status in (202, 409), status
 wait_state(gid, token, lambda s: s["phase"] == "Open" and s["currentQuestionIndex"] == 1)
-# Гарантированно поздний дубль: вопрос 2 уже открыт — не должен ни закрыть его, ни перескочить.
 status, _ = call("POST", f"/api/games/{gid}/next", seen_q0_closed, token=token)
 assert status == 409, status
 time.sleep(1.5)
@@ -128,9 +126,7 @@ step(f"игра завершена, итоги: {[(e['rank'], e['nickname'], e['
 
 _, stats = call("GET", f"/api/games/{gid}/stats", token=token, expect=200)
 q1, q2 = stats["questions"]
-# Вопрос 1: Alice ответила правильно (вариант 1), Bob неправильно (вариант 0).
 assert q1["optionCounts"] == [1, 1] and q1["correctCount"] == 1 and q1["correctRate"] == 0.5, q1
-# Вопрос 2: ответил только Bob, правильно; Alice не ответила и считается ошибившейся.
 assert q2["answeredCount"] == 1 and q2["correctCount"] == 1 and q2["correctRate"] == 0.5, q2
 assert not q1["isOpen"] and not q2["isOpen"]
 step(f"статистика по вопросам: правильных {q1['correctRate']:.0%} и {q2['correctRate']:.0%}")

@@ -5,7 +5,6 @@ namespace Quiz.Domain.Rules;
 
 public static class Leaderboard
 {
-    /// <summary>Сортировка по очкам; при равенстве — кто раньше зашёл. Одинаковые очки — одинаковое место.</summary>
     public static IReadOnlyList<LeaderboardEntry> Build(IEnumerable<Player> players)
     {
         var ordered = players

@@ -41,7 +41,7 @@
 </main>
 
 <script>
-let session = JSON.parse(sessionStorage.getItem('quiz.player') || 'null'); // {gameId, playerId, nickname, token}
+let session = JSON.parse(sessionStorage.getItem('quiz.player') || 'null');
 let current = { index: -1, chosen: null, options: [] };
 
 $('#joinBtn').onclick = async () => {
@@ -68,7 +68,6 @@ async function start() {
   await loadState();
 }
 
-// Восстановление состояния (первый вход, F5, переподключение).
 async function loadState() {
   try {
     const s = await Api.get(`/api/games/${session.gameId}`, session.token);

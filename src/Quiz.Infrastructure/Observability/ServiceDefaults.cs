@@ -19,7 +19,6 @@ namespace Quiz.Infrastructure.Observability;
 
 public static class ServiceDefaults
 {
-    /// <summary>Общая обвязка для всех сервисов: Serilog (JSON в stdout) и health checks.</summary>
     public static WebApplicationBuilder AddQuizServiceDefaults(this WebApplicationBuilder builder, string serviceName)
     {
         var jsonLogs = builder.Configuration.GetValue("Logging:Json", !builder.Environment.IsDevelopment());
@@ -77,11 +76,6 @@ public static class ServiceDefaults
         return builder;
     }
 
-    /// <summary>
-    /// OpenTelemetry: трассировки (HTTP, MassTransit, Mongo) → OTLP (Jaeger) и метрики → Prometheus (/metrics).
-    /// Экспорт трасс включается, только если задан OTEL_EXPORTER_OTLP_ENDPOINT. Без него трассы
-    /// всё равно создаются, поэтому traceId есть в логах и передаётся через RabbitMQ между сервисами.
-    /// </summary>
     private static void AddQuizTelemetry(this WebApplicationBuilder builder, string serviceName)
     {
         var otlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"];
@@ -97,15 +91,15 @@ public static class ServiceDefaults
 
                 if (!string.IsNullOrWhiteSpace(otlpEndpoint))
                 {
-                    t.AddOtlpExporter(); // адрес берётся из OTEL_EXPORTER_OTLP_ENDPOINT
+                    t.AddOtlpExporter();
                 }
             })
             .WithMetrics(m => m
-                .AddAspNetCoreInstrumentation()   // http.server.request.duration: длительность и статус-коды
+                .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation()      // GC, потоки, память
-                .AddMeter(QuizTelemetry.MassTransitSource) // длительность обработки сообщений, ошибки consumer'ов
-                .AddMeter(QuizTelemetry.QuizMeters)        // свои метрики сервисов: Quiz.Api, Quiz.Worker, Quiz.Realtime
+                .AddRuntimeInstrumentation()
+                .AddMeter(QuizTelemetry.MassTransitSource)
+                .AddMeter(QuizTelemetry.QuizMeters)
                 .AddPrometheusExporter());
     }
 
@@ -117,7 +111,6 @@ public static class ServiceDefaults
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseSerilogRequestLogging(o =>
         {
-            // health-пробы Kubernetes не засоряют логи
             o.GetLevel = (ctx, _, ex) =>
                 ex is not null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
                 : ctx.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
@@ -126,10 +119,6 @@ public static class ServiceDefaults
         return app;
     }
 
-    /// <summary>
-    /// /health/live — процесс жив; /health/ready — доступны зависимости (Mongo, RabbitMQ);
-    /// /metrics — метрики для Prometheus. Через gateway наружу не публикуются.
-    /// </summary>
     public static WebApplication MapQuizHealthChecks(this WebApplication app)
     {
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

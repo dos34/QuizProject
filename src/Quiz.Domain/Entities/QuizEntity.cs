@@ -11,7 +11,6 @@ public sealed class QuizEntity
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Вопрос с одиночным выбором. Хранится вложенным массивом внутри викторины.</summary>
 public sealed class Question
 {
     public required string Text { get; set; }

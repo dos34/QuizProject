@@ -93,7 +93,6 @@ jobs:
             --output "type=image,name=$release_image:yandex,push=true,oci-mediatypes=false" \
             "$checkout_dir/release"
 
-          # Commit only the rendered manifests. Preserve previous releases in Git history.
           release_yaml="$(git hash-object -w "$checkout_dir/quiz.yaml")"
           release_tree="$(printf '100644 blob %s\tquiz.yaml\n' "$release_yaml" | git mktree)"
           remote_tip="$(git ls-remote origin "$release_ref")"

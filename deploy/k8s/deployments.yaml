@@ -151,8 +151,6 @@ metadata:
   labels:
     app.kubernetes.io/name: realtime
 spec:
-  # Without a SignalR backplane, multiple replicas cannot reliably broadcast
-  # to all clients because RabbitMQ delivers each event to one consumer.
   replicas: 1
   selector:
     matchLabels:

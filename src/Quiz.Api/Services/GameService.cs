@@ -13,10 +13,6 @@ using Quiz.Infrastructure.Mongo;
 
 namespace Quiz.Api.Services;
 
-/// <summary>
-/// Всё, что меняет состояние игры со стороны HTTP. API только переводит игру Lobby → Running
-/// и принимает ответы; дальше игрой управляет Worker по событиям из RabbitMQ.
-/// </summary>
 public sealed class GameService(
     MongoContext db,
     QuizService quizzes,
@@ -38,7 +34,6 @@ public sealed class GameService(
             throw new ConflictException("В викторине нет вопросов.");
         }
 
-        // PIN уникален среди активных игр (partial unique index). При коллизии просто пробуем другой.
         for (var attempt = 0; attempt < PinAttempts; attempt++)
         {
             var now = time.GetUtcNow().UtcDateTime;
@@ -139,7 +134,6 @@ public sealed class GameService(
 
         var now = time.GetUtcNow().UtcDateTime;
 
-        // Условный апдейт: при двойном клике «Старт» GameStarted опубликуется ровно один раз.
         var result = await db.Games.UpdateOneAsync(
             g => g.Id == gameId && g.Status == GameStatus.Lobby,
             Builders<GameSession>.Update
@@ -159,8 +153,6 @@ public sealed class GameService(
         logger.LogInformation("Game {GameId} started", gameId);
     }
 
-    /// <param name="seenQuestionIndex">Вопрос, который видел ведущий в момент клика.</param>
-    /// <param name="seenPhase">Фаза этого вопроса на экране ведущего.</param>
     public async Task NextAsync(Guid hostId, Guid gameId, int seenQuestionIndex, QuestionPhase seenPhase, CancellationToken ct)
     {
         var game = await LoadOwnedAsync(hostId, gameId, ct);
@@ -174,24 +166,18 @@ public sealed class GameService(
             throw new ConflictException("Первый вопрос ещё не показан.");
         }
 
-        // Команда относится к тому, что видел ведущий, а не к текущему состоянию игры.
-        // Иначе второй клик «Далее», пришедший после открытия следующего вопроса, закрыл бы его сразу,
-        // а второй клик «Закрыть», пришедший после закрытия, перескочил бы на следующий вопрос.
         if (game.CurrentQuestionIndex != seenQuestionIndex || game.Phase != seenPhase)
         {
             throw new ConflictException(
                 "Состояние игры изменилось. Обновите страницу и попробуйте ещё раз.");
         }
 
-        // Сами команды несут индекс вопроса, поэтому Worker отбросит их, если игра уйдёт дальше
-        // между этой проверкой и обработкой сообщения.
         if (seenPhase == QuestionPhase.Closed)
         {
             await bus.Publish(new AdvanceGame(gameId, seenQuestionIndex), ct);
         }
         else
         {
-            // «Далее» во время открытого вопроса = закрыть досрочно. Worker закроет идемпотентно.
             await bus.Publish(new CloseQuestion(gameId, seenQuestionIndex), ct);
         }
     }
@@ -242,7 +228,6 @@ public sealed class GameService(
     public async Task<SubmitAnswerResponse> SubmitAnswerAsync(
         Guid gameId, ClaimsPrincipal user, SubmitAnswerRequest request, CancellationToken ct)
     {
-        // Время фиксируем сразу при входе в метод — до любых запросов в БД.
         var now = time.GetUtcNow().UtcDateTime;
         var playerId = user.GetSubjectId();
         if (user.GetGameId() != gameId)
@@ -281,7 +266,6 @@ public sealed class GameService(
             throw new ConflictException("Вы уже ответили на этот вопрос.");
         }
 
-        // Правильность считаем по снимку вопроса только для метрики. Очки начисляет Worker при закрытии.
         metrics.AnswerSubmitted(request.OptionIndex == game.Questions[request.QuestionIndex].CorrectOptionIndex);
 
         var questionIndex = request.QuestionIndex;
@@ -305,7 +289,6 @@ public sealed class GameService(
         var game = await LoadOwnedAsync(hostId, gameId, ct);
         var players = (int)await db.Players.CountDocumentsAsync(p => p.GameId == gameId, cancellationToken: ct);
 
-        // По индексу ux_game_question_player (префикс gameId). Ответов в игре не больше игроков × вопросов.
         var answers = await db.Answers.Find(a => a.GameId == gameId).ToListAsync(ct);
 
         return new GameStatsResponse(
@@ -323,7 +306,6 @@ public sealed class GameService(
         return game ?? throw new NotFoundException("Игра не найдена.");
     }
 
-    /// <summary>Игру видят её ведущий и игроки этой игры.</summary>
     private async Task<GameSession> LoadVisibleAsync(Guid gameId, ClaimsPrincipal user, CancellationToken ct)
     {
         var game = await db.Games.Find(g => g.Id == gameId).FirstOrDefaultAsync(ct)

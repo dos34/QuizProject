@@ -15,7 +15,6 @@ public static class QuizClaims
     public const string HostPolicy = "HostOnly";
     public const string PlayerPolicy = "PlayerOnly";
 
-    /// <summary>Для ведущего — id пользователя, для игрока — id игрока.</summary>
     public static Guid GetSubjectId(this ClaimsPrincipal principal) =>
         Guid.TryParse(principal.FindFirstValue(Subject), out var id)
             ? id

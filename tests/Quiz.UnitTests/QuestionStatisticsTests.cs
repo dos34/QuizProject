@@ -53,7 +53,6 @@ public class QuestionStatisticsTests
     [Fact]
     public void CorrectRate_CountsNotAnsweredAsWrong()
     {
-        // 1 правильный из 4 игроков, ответили только двое — доля 0.25, а не 0.5.
         var answers = new[] { A(0, 1, 1000), A(0, 0, 1000) };
 
         var q = QuestionStatistics.Build(Game(GameStatus.Running, 0, QuestionPhase.Closed), answers, 4)[0];

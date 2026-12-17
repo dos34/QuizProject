@@ -1,6 +1,5 @@
 namespace Quiz.Api.Errors;
 
-/// <summary>Ожидаемые ошибки бизнес-логики. GlobalExceptionHandler превращает их в ProblemDetails.</summary>
 public abstract class AppException(int statusCode, string message) : Exception(message)
 {
     public int StatusCode { get; } = statusCode;

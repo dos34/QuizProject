@@ -18,8 +18,6 @@ public static class MongoServiceCollectionExtensions
             var settings = MongoClientSettings.FromConnectionString(
                 sp.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString);
 
-            // Спан на каждую команду Mongo (find, update, aggregate...) — видно в трассе Jaeger.
-            // Текст команды не пишем: в нём могут быть данные пользователей.
             settings.ClusterConfigurator = cb => cb.Subscribe(
                 new DiagnosticsActivityEventSubscriber(new InstrumentationOptions { CaptureCommandText = false }));
 

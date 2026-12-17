@@ -1,8 +1,8 @@
 # Kubernetes deployment
 
 The manifests in this directory deploy MongoDB and RabbitMQ with persistent
-volume claims, the API/realtime/worker services with two replicas each, and an
-nginx gateway serving `web/` and proxying `/api`, `/docs`, `/openapi`, and
+volume claims, API and Worker with two replicas each, Realtime with one,
+and a two-replica nginx gateway serving `web/` and proxying `/api`, `/docs`, `/openapi`, and
 WebSocket connections under `/hubs`.
 
 ## Build images
@@ -55,7 +55,7 @@ Then open `http://localhost:8080`. The API docs are available at
 
 Jaeger accepts OTLP over gRPC at `jaeger:4317`; that endpoint and protocol are
 available to the application pods through `quiz-config`. Prometheus scrapes
-the Worker and Realtime replicas, Jaeger's own metrics, and its own metrics.
+API, Worker, Realtime, Jaeger, and its own metrics.
 Open Jaeger at `http://localhost:16686` and Prometheus at
 `http://localhost:9090` with:
 

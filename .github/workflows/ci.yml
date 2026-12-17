@@ -18,7 +18,6 @@ jobs:
       - name: Restore
         run: dotnet restore QuizProject.slnx
 
-      # Аналайзеры включены, warnings = errors (Directory.Build.props) — это и есть линтер/стат. анализ.
       - name: Build
         run: dotnet build QuizProject.slnx --no-restore -c Release
 
