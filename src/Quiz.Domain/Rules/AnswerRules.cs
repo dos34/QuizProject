@@ -14,7 +14,6 @@ public enum AnswerRejection
 
 public static class AnswerRules
 {
-    /// <summary>Проверка, можно ли принять ответ прямо сейчас (по серверному времени).</summary>
     public static AnswerRejection Check(GameSession game, int questionIndex, int optionIndex, DateTime now)
     {
         if (game.Status != GameStatus.Running)

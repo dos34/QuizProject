@@ -18,7 +18,6 @@ patches:
       kind: Namespace
       metadata:
         name: quiz
-  # The single cloud node needs the old replicas' capacity during rollouts.
   - target:
       kind: Deployment
       name: "api|gateway|realtime|worker"

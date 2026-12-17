@@ -4,7 +4,6 @@ public sealed class JwtOptions
 {
     public const string Section = "Jwt";
 
-    /// <summary>Симметричный ключ подписи. Только из env/секретов, не из репозитория.</summary>
     public string Key { get; set; } = "";
     public string Issuer { get; set; } = "quiz-api";
     public string Audience { get; set; } = "quiz";

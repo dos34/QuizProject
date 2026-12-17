@@ -2,11 +2,6 @@ using Quiz.Domain.Entities;
 
 namespace Quiz.Domain.Rules;
 
-/// <param name="Index">Номер вопроса (с нуля).</param>
-/// <param name="IsOpen">Вопрос ещё принимает ответы — цифры могут измениться.</param>
-/// <param name="OptionCounts">Сколько игроков выбрали каждый вариант.</param>
-/// <param name="CorrectRate">Доля правильных от всех игроков игры: не ответивший считается ответившим неправильно.</param>
-/// <param name="AverageElapsedMs">Среднее время ответа, null если ответов нет.</param>
 public sealed record QuestionStat(
     int Index,
     string Text,
@@ -20,10 +15,6 @@ public sealed record QuestionStat(
 
 public static class QuestionStatistics
 {
-    /// <summary>
-    /// Статистика по каждому уже показанному вопросу игры. Не показанные вопросы не попадают в результат.
-    /// Правильность считается по снимку вопроса в игре, а не по полю IsCorrect: так цифры есть и у открытого вопроса.
-    /// </summary>
     public static IReadOnlyList<QuestionStat> Build(GameSession game, IEnumerable<Answer> answers, int playersCount)
     {
         var shown = game.Phase == QuestionPhase.None

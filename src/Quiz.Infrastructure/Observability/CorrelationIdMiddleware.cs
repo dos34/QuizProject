@@ -4,10 +4,6 @@ using Serilog.Context;
 
 namespace Quiz.Infrastructure.Observability;
 
-/// <summary>
-/// Берёт X-Correlation-Id из запроса (или генерирует), кладёт в LogContext и возвращает в ответе.
-/// TraceId/SpanId Serilog берёт из Activity сам.
-/// </summary>
 public sealed class CorrelationIdMiddleware(RequestDelegate next)
 {
     public const string HeaderName = "X-Correlation-Id";

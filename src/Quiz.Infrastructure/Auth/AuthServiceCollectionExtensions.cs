@@ -34,7 +34,6 @@ public static class AuthServiceCollectionExtensions
                     ClockSkew = TimeSpan.FromSeconds(30),
                 };
 
-                // SignalR через WebSocket не умеет слать заголовки — токен приходит в query string.
                 o.Events = new JwtBearerEvents
                 {
                     OnMessageReceived = ctx =>

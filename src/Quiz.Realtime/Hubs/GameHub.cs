@@ -7,10 +7,6 @@ using Quiz.Realtime.Observability;
 
 namespace Quiz.Realtime.Hubs;
 
-/// <summary>
-/// Клиент подключается с JWT (ведущего или игрока) и вызывает JoinGame(gameId).
-/// После переподключения клиент снова вызывает JoinGame и забирает текущее состояние через GET /api/games/{id}.
-/// </summary>
 [Authorize]
 public sealed class GameHub(
     MongoContext db,

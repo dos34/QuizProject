@@ -7,7 +7,6 @@ using Quiz.Infrastructure.Auth;
 
 namespace Quiz.Api.Services;
 
-/// <summary>Выпускает JWT: долгоживущий для ведущего и короткоживущий токен сессии для игрока.</summary>
 public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider time)
 {
     private readonly JwtOptions _jwt = options.Value;

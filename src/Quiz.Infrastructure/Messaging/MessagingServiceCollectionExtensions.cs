@@ -7,8 +7,6 @@ namespace Quiz.Infrastructure.Messaging;
 
 public static class MessagingServiceCollectionExtensions
 {
-    /// <param name="serviceName">Префикс имён очередей: у каждого сервиса свои очереди → каждый получает свою копию события.</param>
-    /// <param name="configureConsumers">Регистрация consumer'ов конкретного сервиса.</param>
     public static IServiceCollection AddQuizMessaging(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -21,14 +19,12 @@ public static class MessagingServiceCollectionExtensions
         {
             x.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter(serviceName, false));
 
-            // Отложенные сообщения (таймеры вопросов) через плагин rabbitmq_delayed_message_exchange.
             x.AddDelayedMessageScheduler();
 
             configureConsumers?.Invoke(x);
 
             x.AddConfigureEndpointsCallback((_, cfg) =>
             {
-                // Экспоненциальный retry: 200ms → ... → 10s, 5 попыток. Затем сообщение уходит в <queue>_error (DLQ).
                 cfg.UseMessageRetry(r =>
                 {
                     r.Exponential(5, TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(500));

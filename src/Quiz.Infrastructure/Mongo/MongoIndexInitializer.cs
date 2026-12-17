@@ -5,10 +5,6 @@ using Quiz.Domain.Entities;
 
 namespace Quiz.Infrastructure.Mongo;
 
-/// <summary>
-/// Создаёт индексы при старте сервиса. createIndexes идемпотентен, поэтому безопасно
-/// запускать из нескольких сервисов/реплик одновременно.
-/// </summary>
 public sealed class MongoIndexInitializer(MongoContext db, ILogger<MongoIndexInitializer> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -23,7 +19,6 @@ public sealed class MongoIndexInitializer(MongoContext db, ILogger<MongoIndexIni
 
         await db.Games.Indexes.CreateManyAsync(
         [
-            // PIN уникален только среди активных игр: старые PIN можно переиспользовать.
             new CreateIndexModel<GameSession>(
                 Builders<GameSession>.IndexKeys.Ascending(x => x.Pin),
                 new CreateIndexOptions<GameSession>
@@ -32,11 +27,9 @@ public sealed class MongoIndexInitializer(MongoContext db, ILogger<MongoIndexIni
                     Name = "ux_pin_active",
                     PartialFilterExpression = Builders<GameSession>.Filter.Eq(x => x.IsActive, true),
                 }),
-            // Поиск зависших игр воркером: Running + истёкший lease.
             new CreateIndexModel<GameSession>(
                 Builders<GameSession>.IndexKeys.Ascending(x => x.Status).Ascending(x => x.LeaseUntil),
                 new CreateIndexOptions { Name = "ix_status_lease" }),
-            // История игр ведущего.
             new CreateIndexModel<GameSession>(
                 Builders<GameSession>.IndexKeys.Ascending(x => x.HostId).Descending(x => x.CreatedAt),
                 new CreateIndexOptions { Name = "ix_host_created" }),
@@ -46,7 +39,6 @@ public sealed class MongoIndexInitializer(MongoContext db, ILogger<MongoIndexIni
             Builders<Player>.IndexKeys.Ascending(x => x.GameId).Ascending(x => x.NicknameKey),
             new CreateIndexOptions { Unique = true, Name = "ux_game_nickname" }), cancellationToken: cancellationToken);
 
-        // Игрок не может ответить на один вопрос дважды — идемпотентность на уровне БД.
         await db.Answers.Indexes.CreateOneAsync(new CreateIndexModel<Answer>(
             Builders<Answer>.IndexKeys.Ascending(x => x.GameId).Ascending(x => x.QuestionIndex).Ascending(x => x.PlayerId),
             new CreateIndexOptions { Unique = true, Name = "ux_game_question_player" }), cancellationToken: cancellationToken);

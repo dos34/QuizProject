@@ -12,7 +12,6 @@ namespace Quiz.Api.Controllers;
 [Authorize]
 public sealed class GamesController(GameService games) : ControllerBase
 {
-    /// <summary>Создать игровую сессию по викторине и получить PIN.</summary>
     [HttpPost]
     [Authorize(Policy = QuizClaims.HostPolicy)]
     public async Task<ActionResult<CreateGameResponse>> Create(CreateGameRequest request, CancellationToken ct)
@@ -21,13 +20,11 @@ public sealed class GamesController(GameService games) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = result.GameId }, result);
     }
 
-    /// <summary>История игр ведущего.</summary>
     [HttpGet]
     [Authorize(Policy = QuizClaims.HostPolicy)]
     public async Task<IReadOnlyList<GameSummary>> List(CancellationToken ct) =>
         await games.ListForHostAsync(User.GetSubjectId(), ct);
 
-    /// <summary>Текущее состояние игры (для ведущего и игроков; используется при переподключении).</summary>
     [HttpGet("{id:guid}")]
     public async Task<GameStateResponse> Get(Guid id, CancellationToken ct) =>
         await games.GetStateAsync(id, User, ct);
@@ -40,7 +37,6 @@ public sealed class GamesController(GameService games) : ControllerBase
         return Accepted();
     }
 
-    /// <summary>Следующий вопрос (или досрочно закрыть текущий, если он ещё открыт).</summary>
     [HttpPost("{id:guid}/next")]
     [Authorize(Policy = QuizClaims.HostPolicy)]
     public async Task<IActionResult> Next(Guid id, NextQuestionRequest request, CancellationToken ct)
@@ -49,7 +45,6 @@ public sealed class GamesController(GameService games) : ControllerBase
         return Accepted();
     }
 
-    /// <summary>Вход игрока по PIN и никнейму. Возвращает токен сессии игрока.</summary>
     [HttpPost("join")]
     [AllowAnonymous]
     public async Task<JoinGameResponse> Join(JoinGameRequest request, CancellationToken ct) =>
@@ -60,7 +55,6 @@ public sealed class GamesController(GameService games) : ControllerBase
     public async Task<ActionResult<SubmitAnswerResponse>> Answer(Guid id, SubmitAnswerRequest request, CancellationToken ct) =>
         Accepted(await games.SubmitAnswerAsync(id, User, request, ct));
 
-    /// <summary>Статистика по показанным вопросам: распределение ответов, доля правильных, среднее время.</summary>
     [HttpGet("{id:guid}/stats")]
     [Authorize(Policy = QuizClaims.HostPolicy)]
     public async Task<GameStatsResponse> Stats(Guid id, CancellationToken ct) =>

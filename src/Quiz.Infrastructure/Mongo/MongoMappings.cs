@@ -5,7 +5,6 @@ using MongoDB.Bson.Serialization.Serializers;
 
 namespace Quiz.Infrastructure.Mongo;
 
-/// <summary>Глобальные настройки сериализации. Доменные классы не знают про Mongo.</summary>
 public static class MongoMappings
 {
     private static int _registered;

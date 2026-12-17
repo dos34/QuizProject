@@ -18,14 +18,10 @@ public enum GameStatus
     Abandoned,
 }
 
-/// <summary>Фаза текущего вопроса внутри запущенной игры.</summary>
 public enum QuestionPhase
 {
-    /// <summary>Ни один вопрос ещё не показан.</summary>
     None,
-    /// <summary>Вопрос показан, ответы принимаются до Deadline.</summary>
     Open,
-    /// <summary>Вопрос закрыт, очки посчитаны, ждём «Далее» от ведущего.</summary>
     Closed,
 }
 
@@ -37,12 +33,10 @@ public sealed class GameSession
     public required string QuizTitle { get; set; }
     public required string Pin { get; set; }
 
-    /// <summary>Снимок вопросов на момент создания игры: правка викторины не ломает идущую игру.</summary>
     public List<Question> Questions { get; set; } = [];
 
     public GameStatus Status { get; set; } = GameStatus.Lobby;
 
-    /// <summary>Lobby/Running. Нужен для partial unique index по PIN среди активных игр.</summary>
     public bool IsActive { get; set; } = true;
 
     public int CurrentQuestionIndex { get; set; } = -1;
@@ -51,7 +45,6 @@ public sealed class GameSession
     public DateTime? QuestionDeadline { get; set; }
     public PendingQuestionResult? PendingQuestionResult { get; set; }
 
-    // State management для Worker
     public string? LeaseOwner { get; set; }
     public DateTime? LeaseUntil { get; set; }
     public int Attempts { get; set; }

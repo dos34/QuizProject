@@ -229,7 +229,6 @@ public sealed class IntegrationTestFixture : IAsyncLifetime, IDisposable
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            // Pass settings to the entry point before it registers services.
             builder.UseEnvironment("Testing");
             builder.ConfigureHostConfiguration(configuration =>
                 configuration.AddInMemoryCollection(settings));

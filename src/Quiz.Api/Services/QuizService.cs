@@ -73,7 +73,6 @@ public sealed class QuizService(MongoContext db, TimeProvider time)
 
     public async Task<QuizEntity> LoadOwnedAsync(Guid ownerId, Guid id, CancellationToken ct)
     {
-        // Чужую викторину отдаём как 404, а не 403 — не раскрываем существование.
         var quiz = await db.Quizzes.Find(q => q.Id == id && q.OwnerId == ownerId).FirstOrDefaultAsync(ct);
         return quiz ?? throw new NotFoundException("Викторина не найдена.");
     }

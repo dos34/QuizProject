@@ -1,6 +1,5 @@
 namespace Quiz.Domain.Entities;
 
-/// <summary>Журнал событий игры — для аудита и отладки.</summary>
 public sealed class GameEvent
 {
     public Guid Id { get; set; } = Guid.NewGuid();

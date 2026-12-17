@@ -4,7 +4,6 @@ using MongoDB.Driver;
 
 namespace Quiz.Api.Errors;
 
-/// <summary>Глобальная обработка исключений: единый формат ошибок (RFC 9457 ProblemDetails).</summary>
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler

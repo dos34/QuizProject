@@ -6,7 +6,6 @@ public sealed class Player
     public Guid GameId { get; set; }
     public required string Nickname { get; set; }
 
-    /// <summary>Никнейм в нижнем регистре — для уникального индекса внутри игры.</summary>
     public required string NicknameKey { get; set; }
 
     public int Score { get; set; }

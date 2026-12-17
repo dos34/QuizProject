@@ -1,4 +1,3 @@
-// Общие функции фронта: HTTP-клиент, SignalR, таймер.
 const Api = {
   async request(method, url, body, token) {
     const headers = { 'Content-Type': 'application/json' };
@@ -59,7 +58,6 @@ function getSignalRClient() {
   return signalRClientPromise;
 }
 
-// Подключение к хабу. onState вызывается после (пере)подключения — клиент забирает актуальное состояние по REST.
 async function connectHub(gameId, token, handlers, onState) {
   const signalRClient = await getSignalRClient();
   const conn = new signalRClient.HubConnectionBuilder()
@@ -73,7 +71,6 @@ async function connectHub(gameId, token, handlers, onState) {
   return conn;
 }
 
-// Таймер по серверному времени: offset = serverTime - локальное время.
 let clockOffset = 0;
 function syncClock(serverTime) { clockOffset = new Date(serverTime).getTime() - Date.now(); }
 let timerHandle = null;

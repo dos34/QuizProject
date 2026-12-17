@@ -19,10 +19,6 @@ public sealed record JoinGameResponse(Guid GameId, Guid PlayerId, string Nicknam
 
 public sealed record SubmitAnswerRequest(int QuestionIndex, int OptionIndex);
 
-/// <summary>
-/// «Далее» от ведущего: вопрос и фаза, которые ведущий видел в момент клика.
-/// Если игра уже ушла дальше (двойной клик, гонка с воркером), команда отклоняется.
-/// </summary>
 public sealed record NextQuestionRequest(
     [Required(ErrorMessage = "Не указан номер вопроса.")] int? QuestionIndex,
     [Required(ErrorMessage = "Не указана фаза вопроса.")] QuestionPhase? Phase);
@@ -38,7 +34,6 @@ public sealed record GameSummary(
     DateTime CreatedAt,
     DateTime? FinishedAt);
 
-/// <summary>Вопрос глазами клиента. CorrectOptionIndex заполнен только после закрытия вопроса (античит).</summary>
 public sealed record QuestionView(
     int Index,
     string Text,
@@ -49,7 +44,6 @@ public sealed record QuestionView(
     int? CorrectOptionIndex,
     string? ImageUrl);
 
-/// <summary>Полное состояние игры — для первого входа и переподключения клиента.</summary>
 public sealed record GameStateResponse(
     Guid Id,
     string QuizTitle,
@@ -65,7 +59,6 @@ public sealed record GameStateResponse(
 
 public sealed record PlayerView(Guid Id, string Nickname, int Score);
 
-/// <summary>Статистика игры по вопросам — для ведущего, в том числе после окончания игры.</summary>
 public sealed record GameStatsResponse(
     Guid GameId,
     string QuizTitle,

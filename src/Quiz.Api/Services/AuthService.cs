@@ -32,7 +32,6 @@ public sealed class AuthService(MongoContext db, JwtTokenService tokens, IPasswo
         var login = request.Login.Trim().ToLowerInvariant();
         var user = await db.Users.Find(u => u.Login == login).FirstOrDefaultAsync(ct);
 
-        // Одинаковая ошибка для «нет пользователя» и «неверный пароль» — не раскрываем, какие логины существуют.
         if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
         {
             throw new UnauthorizedException("Неверный логин или пароль.");

@@ -3,7 +3,6 @@ using Quiz.Infrastructure.Observability;
 
 namespace Quiz.Api.Services;
 
-/// <summary>Свои метрики API. В Prometheus: answers_submitted_total{correct="true|false"}.</summary>
 public sealed class ApiMetrics
 {
     private readonly Counter<long> answersSubmitted;
