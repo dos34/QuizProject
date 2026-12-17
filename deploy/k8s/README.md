@@ -64,6 +64,22 @@ kubectl -n quiz port-forward service/jaeger 16686:16686
 kubectl -n quiz port-forward service/prometheus 9090:9090
 ```
 
+Application logs are written to Elasticsearch using the Elastic Common Schema.
+Elasticsearch and Kibana run as single replicas; Elasticsearch data is stored
+on a 10 GiB PVC. Security is disabled and both services are only exposed inside
+the cluster, so this setup is intended for development/demo clusters, not
+shared or production environments. Use cluster network policies or enable
+Elasticsearch security before deploying to a shared cluster.
+
+Open Kibana with:
+
+```powershell
+kubectl -n quiz port-forward service/kibana 5601:5601
+```
+
+In Kibana, create a data view named `logs-quiz-*` with `@timestamp` as its
+time field to browse API, Worker, and Realtime logs.
+
 The .NET services export traces over OTLP and expose application and runtime
 metrics on `/metrics`. Prometheus scrapes the API, Worker, and Realtime pods.
 Jaeger uses in-memory trace storage; traces are lost if its pod restarts.

@@ -13,3 +13,4 @@ data:
   Jwt__Audience: quiz
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
   OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  Logging__Elastic__Url: http://elasticsearch:9200

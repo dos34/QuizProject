@@ -12,6 +12,7 @@ resources:
   - observability/jaeger.yaml
   - observability/prometheus-configmap.yaml
   - observability/prometheus.yaml
+  - observability/elasticsearch.yaml
 
 configMapGenerator:
   - name: quiz-gateway-nginx
